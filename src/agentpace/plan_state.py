@@ -10,7 +10,7 @@ import copy
 import json
 import fcntl
 import math
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from time import time
 from agentpace import local_runs as lr
@@ -200,7 +200,14 @@ def deliver(path,now=None):
 
 def cmd_plan(args):
     path=Path(args.plan).resolve(); now=lr.epoch(args.at) if args.at else time()
+    from agentpace import t3_panels
+
     action=args.plan_action
+    publish = action != 'show' and t3_panels.connected()
+    prior_events = None
+    if publish and action in ('done', 'deliver'):
+        with suppress(OSError, ValueError):
+            prior_events = len(load(path).get('events', []))
     if action=='init': result=create(path,load(args.source) if args.source else dict(id=path.stem,cwd=str(Path(args.cwd).resolve()),tasks=[]),now)
     elif action=='add':
         task=json.loads(args.task_json) if args.task_json else dict(id=args.task,type=args.type,depends_on=args.depends_on,
@@ -215,6 +222,14 @@ def cmd_plan(args):
     elif action=='sync': result=sync_ledger(path,args.ledger)
     else: result=load(path)
     print(json.dumps(result,indent=2) if args.json else f'Plan {path.stem}: {action} recorded. Use agentpace eta {path} --json for the current remainder.')
+    if publish:
+        if action == 'sync':
+            publish = bool(result['closed'])
+        elif prior_events is not None:
+            with suppress(OSError, ValueError):
+                publish = len(load(path).get('events', [])) > prior_events
+        if publish:
+            t3_panels.launch(path, now)
     return 0
 
 

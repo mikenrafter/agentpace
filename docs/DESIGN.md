@@ -248,8 +248,8 @@ for each draw:
 - Defaults to `--dry-run` and prints the exact rows, byte for byte, as they would be written.
 - Runs only on a store whose idle cap is known to be 900 s: recorded by `ingest` in `runs.jsonl.clock.json`, or a store holding only published rows. The record is local and never shared.
 - `--write` adds or extends one file, `data/runs/<contributor>-<from>-<to>.jsonl`, and prints the commands to check and submit it, `agentpace validate` first. Rows already anywhere in the folder are left out. When the name exists, its old bytes are kept exactly and the new rows go after them, so a second share of the same span never removes a published row; a file holding another contributor's rows is refused. Rows from experimental adapters stay in the share, and `share` warns on stderr that `validate` rejects them until the adapter is verified.
-- No network code at all in v1 (D5). A test parses every module under `src/` and fails on any import of `socket`, `urllib`, `http` or `subprocess`. A `gh` submit path is a v2 item with its own grant.
-- `share` is a local file writer, so the DONE WHEN line is met as a ceiling: zero network calls anywhere.
+- `share` writes local files. An import check confines network-capable modules to the local
+  Git reader and the opt-in T3 panel writer.
 - Submitting a data pull request is a CC0-1.0 dedication, stated in `CONTRIBUTING.md`.
 
 **Turns stay local, permanently.** `~/.agentpace/turns.jsonl` is never shared in any form: not as records, not binned, not as weekly aggregates. The gap sequence of a session is a relative timeline of one person's working day, and a contributor's public commit timestamps can anchor it to the clock. Coarsening does not help: on the maintainer's history, 78 of 82 sessions stayed unique as an unordered weekly bag of log2-minute bins. An aggregate of one contributor is that contributor, and a published population wait would be read as a constant for the human part, which section 11 forbids. `share` has no code path to the file, and tests prove it.

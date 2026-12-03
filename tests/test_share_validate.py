@@ -568,13 +568,13 @@ class ReplaceRefused(Temp):
 
 
 class NoNetwork(unittest.TestCase):
-    """The package contains no way to send anything anywhere."""
+    """Only the pilot's local Git reader and T3 panel writer can import transport modules."""
 
     FORBIDDEN = frozenset(
         {"socket", "ssl", "http", "urllib", "ftplib", "smtplib", "subprocess", "asyncio"}
     )
 
-    def test_no_module_imports_anything_that_can_reach_a_network(self):
+    def test_transport_imports_are_confined_to_the_local_integrations(self):
         files = list(SOURCE.rglob("*.py"))
         self.assertGreater(len(files), 10)
         for file in files:
@@ -589,6 +589,10 @@ class NoNetwork(unittest.TestCase):
                     # The local pilot reads git metadata with a restricted command helper.
                     # tests.test_local_runs.test_git_refuses_network_commands pins the boundary.
                     if file.name == "local_runs.py" and name == "subprocess":
+                        continue
+                    if file == SOURCE / "agentpace" / "t3_panels.py" and name in {
+                        "http.client", "subprocess", "urllib.parse"
+                    }:
                         continue
                     self.assertNotIn(name.split(".")[0], self.FORBIDDEN, file.name)
 

@@ -12,6 +12,8 @@ If you find personal data in `data/runs/`, report it privately. If you contribut
 
 ## What agentpace promises
 
-- The package contains no network code, and `tests/test_share_validate.py` enforces that.
+- Network requests are confined to T3 thread panels. The integration sends the estimate and an
+  on-disk HTML path to the loopback server using the thread-scoped token provided by T3. The
+  writer ignores redirects, and the dataset commands run offline.
 - Rows hold only the fields in `schema/run.schema.json`.
 - Your local secret stays in `~/.agentpace/secret`. Keep it private. Anyone who has it can check guesses about your session and project names against published hashes.

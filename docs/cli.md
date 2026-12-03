@@ -576,6 +576,13 @@ every issued ETA against actual remaining time, including coverage and pinball
 loss. Forecasts retain their issued scope snapshot even if scope later changed.
 The outcome is immutable on repeated `deliver` calls.
 
+### T3 thread estimates
+
+When T3 sets `T3_PANEL_URL`, `T3_THREAD_ID`, and `T3_PANEL_TOKEN`, plan changes
+refresh the thread's estimate in the background. Set `short_name` in the plan
+JSON to choose the label, or let agentpace use the first three words of the
+deliverable. The last completed task removes the panel.
+
 ## record
 
 Record observed machine work instead of writing a new free-text TIMINGS row.
@@ -593,6 +600,8 @@ Records include start/end and live in `<project>.research/timings.jsonl`, indexe
 by `~/.agentpace/timings-index.json`. `--out` overrides the project store.
 Unknown timing ids are refused; start/stop state lives locally. Machine lookup
 uses uncontended, reviewed project/key/host observations, not estimate prose.
+Pass `--plan PATH` with a one-shot record or at timer start to refresh that T3
+estimate when the timing is saved.
 
 ## timings
 

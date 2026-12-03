@@ -398,9 +398,10 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     return dict(reliable=not unbounded,unbounded_tasks=unbounded,commit_is_actionable=not unbounded,eta_status='illustrative-unbounded-research' if unbounded else 'modelled',commit=commit,p50=p50,p80=p80,experimental=any(t['support_source']=='interpolated-quantiles' for t in summaries),total_p50=elapsed_plan+p50,total_p80=elapsed_plan+p80,elapsed_s=elapsed_plan,actual_work_s=actual_work,tasks=summaries,tradeoffs=tradeoffs,available_spend=available,schedule=planned,speedups=faster,agent_cap=cap,deadline_met=None if unbounded or not plan.get('target_s') else commit<=plan['target_s'],dependence='shared residual rank across remaining tasks',what_would_change_it=['scope changes','running-task tail support','machine host/contention','owner-authorized policy changes'])
 
 
-def cmd_eta(args):
+def forecast_eta(args, *, sync_ledger=True, plan=None):
+    """Calculate the default or overridden ETA without issuing a forecast."""
     plan_path = Path(args.plan).resolve()
-    plan = json.loads(plan_path.read_text())
+    plan = json.loads(plan_path.read_text()) if plan is None else plan
     plan.setdefault('cwd', str(plan_path.parent))
     if not Path(plan['cwd']).is_absolute():
         plan['cwd'] = str((plan_path.parent / plan['cwd']).resolve())
@@ -432,7 +433,7 @@ def cmd_eta(args):
     timings = list(lr.json_lines(args.timings)) if Path(args.timings).exists() else []
     from agentpace import machine_timings as mt
     persistent = 'events' in plan
-    if persistent:
+    if persistent and sync_ledger:
         ps.sync_ledger(plan_path,args.ledger)
         refreshed=ps.load(plan_path)
         for original in plan['tasks']:
@@ -451,7 +452,13 @@ def cmd_eta(args):
     effective_grant = grant_record.get('quote') if isinstance(grant_record,dict) else grant_record
     plan['grant_request'] = request_scope
     result = simulate(plan, rows, config, keep=args.keep, no_defer=args.no_defer, timings=timings,allow_spend=args.allow_spend,owner_grant=effective_grant,now=args.now)
-    if not persistent:
+    return plan, result, grant_record
+
+
+def cmd_eta(args):
+    plan_path = Path(args.plan).resolve()
+    plan, result, grant_record = forecast_eta(args)
+    if 'events' not in plan:
         # Legacy ad-hoc plans are upgraded before their first issued ETA.
         if not plan_path.with_name(plan_path.stem+'.state.json').exists():
             ps.create(plan_path.with_name(plan_path.stem+'.state.json'),plan)
@@ -491,6 +498,11 @@ def cmd_eta(args):
 
 def add_command(commands):
     parser = commands.add_parser('eta', help='local deliverable ETA: commit, median and slip line')
+    eta_arguments(parser)
+    parser.set_defaults(handler=cmd_eta)
+
+
+def eta_arguments(parser):
     parser.add_argument('plan')
     parser.add_argument('--risk-appetite', choices=tuple(CUTS))
     parser.add_argument('--commit-quantile', type=float)
@@ -507,4 +519,3 @@ def add_command(commands):
     parser.add_argument('--owner-grant',help='verbatim owner quote authorizing the requested override; logged, never invented')
     parser.add_argument('--ledger',default=str(paths.vigil_ledger()))
     parser.add_argument('--now',type=float,help='explicit replay timestamp; omit for live ETA')
-    parser.set_defaults(handler=cmd_eta)

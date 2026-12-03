@@ -150,15 +150,20 @@ def emit(value,json_output):
 def _record_locked(args):
     now=time(); project=str(Path(args.project).resolve()); path=Path(args.out) if args.out else store_for(project)
     pending=paths.home()/'machine-pending.json'
+    plan = str(Path(args.plan).absolute()) if args.plan else None
     active=json.loads(pending.read_text()) if pending.exists() else {}
     if args.action=='start':
         run_id=args.id or uuid.uuid4().hex
         if run_id in active: raise ValueError('machine record already running')
         active[run_id]=dict(project=project,what=args.what,host=args.host,started_at=now,n_tests=args.n_tests,n_files=args.n_files,contention=args.contention,note=args.note,path=str(path))
+        if plan:
+            active[run_id]['plan'] = plan
         result=dict(id=run_id,status='running',started_at=now)
     elif args.action=='stop':
         if not args.id or args.id not in active: raise ValueError('unknown running machine record id')
         item=active.pop(args.id); start=item.pop('started_at'); target=item.pop('path')
+        timer_plan = item.pop('plan', None)
+        plan = plan or timer_plan
         result=record(target,**item,took=now-start,now=now,started_at=start,run_id=args.id)
         index(target,item['project'])
     else:
@@ -168,7 +173,7 @@ def _record_locked(args):
     pending.parent.mkdir(parents=True,exist_ok=True)
     pending.write_text(json.dumps(active,indent=2)+'\n')
     emit(result,args.json)
-    return 0
+    return plan if args.action != 'start' else None, now
 
 
 def cmd_record(args):
@@ -176,7 +181,12 @@ def cmd_record(args):
     state.mkdir(parents=True,exist_ok=True)
     with (state/'machine-pending.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        return _record_locked(args)
+        plan, now = _record_locked(args)
+    if plan:
+        from agentpace import t3_panels
+
+        t3_panels.launch(Path(plan), now)
+    return 0
 
 
 def cmd_import(args):
@@ -220,6 +230,7 @@ def add_commands(commands):
     parser.add_argument('--contention',action='store_true')
     parser.add_argument('--note',default='')
     parser.add_argument('--out')
+    parser.add_argument('--plan', help='refresh the plan estimate after recording the measurement')
     parser.add_argument('--json',action='store_true')
     parser.set_defaults(handler=cmd_record)
     timings=commands.add_parser('timings',help='agent: import old timing notes or inspect machine distributions')
