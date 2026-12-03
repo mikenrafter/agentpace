@@ -150,6 +150,16 @@ def _send(
         connection.close()
 
 
+def _fingerprint(token: str, body: bytes | None, export: Path | None) -> bytes:
+    """Key of what T3 holds. T3 pins the HTML file's device and inode at PUT,
+    so a rename over the file must change the key and re-send the panel."""
+    placed = b""
+    if export is not None:
+        stat = export.stat()
+        placed = f"{stat.st_dev}:{stat.st_ino}".encode()
+    return hashlib.sha256(token.encode() + b"\0" + (body or b"") + b"\0" + placed).hexdigest().encode()
+
+
 def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: str) -> None:
     plan = plan_state.load(path)
     tasks = plan["tasks"]
@@ -182,14 +192,15 @@ def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: 
         ).encode("utf-8")
         if len(body) > PANEL_LIMIT:
             raise ValueError("estimate exceeds the T3 panel size limit")
-    fingerprint = hashlib.sha256(token.encode() + b"\0" + (body or b"")).hexdigest().encode()
     export_exists = export is None or (export.is_file() and not export.is_symlink())
+    fingerprint = _fingerprint(token, body, export if export_exists else None)
     if fingerprint == previous and export_exists:
         return
-    # T3 pins the HTML inode at PUT. A changed page uses a fresh path so the
-    # existing panel stays readable until the request succeeds.
+    # A changed page uses a fresh path so the existing panel stays readable
+    # until the request succeeds.
     if export is not None and not export_exists:
         _atomic_write(export, html)
+        fingerprint = _fingerprint(token, body, export)
     status, retry_after = _send(url, thread, token, body)
     if status == 429:
         delay = 1
