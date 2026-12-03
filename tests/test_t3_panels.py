@@ -314,6 +314,26 @@ class EstimatePanel(unittest.TestCase):
             self.assertEqual(len(requests), 1)
             self.assertEqual(export.stat().st_ino, inode)
 
+    def test_renamed_file_with_unchanged_body_is_sent_once_more(self):
+        # why: T3 pins the HTML file's inode at PUT and answers 404 once it changes.
+        # catches: Keying the skip on the body alone, which leaves a renamed file unregistered.
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        with panel_server() as (url, requests):
+            self.configure(url)
+            self.assertEqual(self.init([task]).returncode, 0)
+            self.assertEqual(len(requests), 1)
+            export = Path(requests[0][2]["html"]["path"])
+            replacement = export.with_name("replacement.tmp")
+            replacement.write_bytes(export.read_bytes())
+            before = export.stat().st_ino
+            replacement.replace(export)
+            self.assertNotEqual(export.stat().st_ino, before)
+            for expected in (2, 2):
+                repeat = self.cli("plan", "scope", self.plan, "--reason", "Replayed", "--at", EARLIEST)
+                self.assertEqual(repeat.returncode, 0, repeat.stderr)
+                self.assertEqual(len(requests), expected)
+            self.assertEqual(requests[1][2], requests[0][2])
+
     def test_ahead_panel_uses_utf16_limits(self):
         # why: The T3 decoder counts UTF-16 units and expects signed schedule variance.
         # catches: Counting emoji as one unit or reporting only late estimates.
