@@ -417,8 +417,10 @@ class EstimatePanel(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             ) as process:
-                self.assertTrue(received.wait(1), "the stub did not receive the PUT")
-                self.assertEqual(process.wait(timeout=0.5), 0)
+                # Interpreter startup dominates this wait and takes ~3 s under ARM emulation.
+                self.assertTrue(received.wait(15), "the stub did not receive the PUT")
+                # Below the worker's 2 s timeout, so a CLI that blocks on the PUT still fails.
+                self.assertEqual(process.wait(timeout=1.5), 0)
                 output, error = process.communicate(timeout=3)
         self.assertEqual(len(requests), 1)
         self.assertEqual(json.loads(output)["status"], "running")
