@@ -282,6 +282,30 @@ class EstimatePanel(unittest.TestCase):
         self.assertEqual(result.stderr, "agentpace: T3 estimate panel update failed (HTTP 403).\n")
         self.assertEqual(json.loads(self.plan.read_text())["tasks"][0]["status"], "running")
 
+    def test_worker_starts_when_agentpace_is_only_on_the_launchers_sys_path(self):
+        # why: Packaged installs (Nix wrappers) put agentpace on sys.path in the launcher, not in PYTHONPATH.
+        # catches: Starting the worker with `python -m` and an environment that cannot import agentpace.
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        self.assertEqual(self.init([task]).returncode, 0)
+        source = self.env.pop("PYTHONPATH")
+        launcher = (
+            "import sys; sys.path.insert(0, sys.argv.pop(1)); "
+            "from agentpace.cli import main; sys.argv[0] = 'agentpace'; sys.exit(main())"
+        )
+        with panel_server() as (url, requests):
+            self.configure(url)
+            result = subprocess.run(
+                [sys.executable, "-c", launcher, source, "plan", "start", self.plan, "build", "--at", AS_OF],
+                cwd=self.root,
+                env=self.env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(len(requests), 1)
+
     def test_redirect_does_not_forward_the_thread_token(self):
         # why: T3 grants the credential to its own endpoint, even when it returns a redirect.
         # catches: Following a redirect with the Authorization header attached.

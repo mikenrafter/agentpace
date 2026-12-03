@@ -40,10 +40,17 @@ def launch(plan: Path, now: float) -> None:
     try:
         # Keep stderr attached for the worker's single diagnostic. The token
         # stays in the environment and is never passed on the command line.
+        # Packaged launchers (Nix wrappers) add agentpace to sys.path, not PYTHONPATH.
+        package_root = str(Path(__file__).resolve().parents[1])
+        inherited = os.environ.get("PYTHONPATH")
         subprocess.Popen(
             [sys.executable, "-m", "agentpace.t3_panels", str(plan), str(now)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join(filter(None, (package_root, inherited))),
+            },
         )
     except OSError:
         _warn("could not start the T3 estimate panel update.")
