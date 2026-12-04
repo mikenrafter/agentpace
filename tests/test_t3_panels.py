@@ -18,7 +18,9 @@ SNAPSHOT = re.compile(r'<script id="agentpace-state" type="application/json">(.*
 
 
 @contextmanager
-def panel_server(status=204, respond=None, headers=(), received=None):
+def panel_server(
+    status=204, respond=None, headers=(), received=None, *, project=None, worktree=None, error=b""
+):
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -34,10 +36,24 @@ def panel_server(status=204, respond=None, headers=(), received=None):
             if received is not None:
                 received.set()
             if respond is None or respond.wait(5):
-                self.send_response(status() if callable(status) else status)
+                response_status = status() if callable(status) else status
+                response_body = error
+                if project is not None and body is not None:
+                    export = Path(body["html"]["path"]).resolve()
+                    research = project.with_name(project.name + ".research")
+                    workspace = worktree if worktree is not None else project
+                    if not (export.is_relative_to(workspace) or export.is_relative_to(research)):
+                        response_status = 422
+                        response_body = b'{"code":"panel.html-path"}'
+                self.send_response(response_status)
                 for key, value in headers:
                     self.send_header(key, value)
+                if response_body:
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(response_body)))
                 self.end_headers()
+                if response_body:
+                    self.wfile.write(response_body)
 
         def log_message(self, *args):
             pass
@@ -58,7 +74,8 @@ class EstimatePanel(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        self.root = Path(folder.name).resolve()
+        self.cwd = self.root
         self.plan = self.root / "ship.json"
         self.source = self.root / "source.json"
         self.env = {
@@ -81,7 +98,7 @@ class EstimatePanel(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run(
             [sys.executable, "-m", "agentpace", *map(str, args)],
-            cwd=self.root,
+            cwd=self.cwd,
             env=self.env,
             capture_output=True,
             text=True,
@@ -93,6 +110,21 @@ class EstimatePanel(unittest.TestCase):
             json.dumps({"deliverable": "APK for thread panels", "tasks": tasks, **fields})
         )
         return self.cli("plan", "init", self.plan, "--from", self.source, "--at", EARLIEST)
+
+    def git(self, cwd, *args):
+        subprocess.run(
+            ["git", "-C", cwd, *args],
+            env={
+                **self.env,
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            },
+            check=True,
+            capture_output=True,
+            timeout=10,
+        )
 
     def test_plan_start_publishes_the_forecast_and_its_html(self):
         # why: Starting a task must publish the saved plan with the same forecast as ETA.
@@ -282,6 +314,19 @@ class EstimatePanel(unittest.TestCase):
         self.assertEqual(result.stderr, "agentpace: T3 estimate panel update failed (HTTP 403).\n")
         self.assertEqual(json.loads(self.plan.read_text())["tasks"][0]["status"], "running")
 
+    def test_refused_put_reports_t3_error_code(self):
+        # why: A path refusal must identify the T3 rule that blocked the estimate.
+        # catches: Reporting only the HTTP status when T3 supplies an error code.
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        with panel_server(status=422, error=b'{"code":"panel.html-path"}') as (url, requests):
+            self.configure(url)
+            result = self.init([task])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(
+            result.stderr, "agentpace: T3 estimate panel update failed (HTTP 422 panel.html-path).\n"
+        )
+
     def test_worker_starts_when_agentpace_is_only_on_the_launchers_sys_path(self):
         # why: Packaged installs (Nix wrappers) put agentpace on sys.path in the launcher, not in PYTHONPATH.
         # catches: Starting the worker with `python -m` and an environment that cannot import agentpace.
@@ -386,20 +431,83 @@ class EstimatePanel(unittest.TestCase):
         self.assertEqual(requests[-1][2]["short"], "a" * 37 + "⏱…")
         self.assertEqual(requests[-1][2]["title"], "a" * 37 + "⏱…")
 
-    def test_export_for_plan_outside_workspace_and_research_uses_xdg_state(self):
-        # why: The T3 view route only accepts HTML stored under approved roots.
-        # catches: Always putting the export beside the plan, even outside the thread's roots.
+    def test_cross_project_plan_exports_under_session_research(self):
+        # why: T3 authorizes the session project and its research sibling.
+        # catches: Using the plan's project or XDG state for a cross-project export.
+        self.cwd = self.root / "session project"
+        self.cwd.mkdir()
+        self.git(self.cwd, "init", "-q")
+        other_repo = self.root / "other-project"
+        other_repo.mkdir()
+        self.git(other_repo, "init", "-q")
+        self.plan = self.root / "other-project.research" / "plans" / "ship.json"
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        with panel_server(project=self.cwd) as (url, requests):
+            self.configure(url)
+            result = self.init([task], cwd=str(other_repo))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(len(requests), 1)
+        export = Path(requests[0][2]["html"]["path"])
+        self.assertEqual(export.parent, self.root / "session project.research" / "agentpace")
+        self.assertTrue(export.is_file())
+
+    def test_linked_worktree_uses_main_checkout_research(self):
+        # why: T3 is bound to the main project even when the CLI runs in a linked worktree.
+        # catches: Using the linked worktree's own checkout root or the process subdirectory.
+        project = self.root / "project"
+        project.mkdir()
+        worktree = self.root / "project.worktrees" / "topic"
+        self.git(project, "init", "-q")
+        self.git(project, "commit", "-qm", "base", "--allow-empty")
+        self.git(project, "worktree", "add", "-q", "--detach", worktree)
+        self.cwd = worktree / "nested"
+        self.cwd.mkdir()
+        research_exports = self.root / "project.research" / "agentpace"
+        research_exports.mkdir(parents=True)
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        with panel_server(project=project, worktree=worktree) as (url, requests):
+            self.configure(url)
+            result = self.init([task], cwd=str(worktree))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(len(requests), 1)
+        export = Path(requests[0][2]["html"]["path"])
+        self.assertEqual(export.parent, research_exports)
+        self.assertTrue(export.is_file())
+
+    def test_blocked_research_directory_uses_checkout(self):
+        # why: A blocked research directory still leaves a T3-approved place for the HTML.
+        # catches: Abandoning the export when the research directory cannot be created.
+        self.cwd = self.root / "project"
+        self.cwd.mkdir()
+        self.git(self.cwd, "init", "-q")
+        (self.root / "project.research").touch()
+        task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
+        with panel_server(project=self.cwd) as (url, requests):
+            self.configure(url)
+            result = self.init([task])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(len(requests), 1)
+        export = Path(requests[0][2]["html"]["path"])
+        self.assertEqual(export.parent, self.cwd / ".agentpace")
+        self.assertTrue(export.is_file())
+
+    def test_no_git_preserves_xdg_state_for_plan_outside_workspace(self):
+        # why: Outside Git, the existing fallback keeps external plan exports in XDG state.
+        # catches: Exporting into the current directory when Git has no checkout.
         workspace = self.root / "project"
         workspace.mkdir()
         task = {"id": "build", "type": "machine", "seconds": 120, "basis": "observed"}
-        with panel_server() as (url, requests):
+        with panel_server(project=self.root / "state") as (url, requests):
             self.configure(url)
             result = self.init([task], cwd=str(workspace))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertEqual(len(requests), 1)
         export = Path(requests[0][2]["html"]["path"])
-        self.assertTrue(export.is_relative_to(self.root / "state" / "agentpace"))
+        self.assertEqual(export.parent, self.root / "state" / "agentpace" / "panels")
         self.assertTrue(export.is_file())
 
     def test_rate_limited_put_backs_off_then_retries(self):
