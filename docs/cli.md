@@ -583,6 +583,18 @@ refresh the thread's estimate in the background. Set `short_name` in the plan
 JSON to choose the label, or let agentpace use the first three words of the
 deliverable. The last completed task removes the panel.
 
+Run the plan command from the T3 session's checkout. Agentpace writes the
+panel HTML to `<checkout>.research/agentpace/` even when the plan belongs to
+another project. A linked worktree uses the main checkout's research folder.
+If agentpace can't create the research directory, it uses
+`<checkout>/.agentpace/`. T3 threads bound to a linked worktree may reject that
+fallback. Outside a Git checkout, agentpace writes beside the plan if it is
+inside the plan's workspace or research folder, and uses the agentpace state
+directory otherwise.
+
+If a panel update fails, agentpace prints the HTTP status and the error code
+when T3 provides one, such as `HTTP 422 panel.html-path`.
+
 ## record
 
 Record observed machine work instead of writing a new free-text TIMINGS row.

@@ -10,6 +10,7 @@ import ipaddress
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ from agentpace import deliverable, eta_html, local_runs, plan_state
 PANEL_ENV = ("T3_PANEL_URL", "T3_THREAD_ID", "T3_PANEL_TOKEN")
 PANEL_LIMIT = 2048
 HTML_LIMIT = 2_000_000
+ERROR_BODY_LIMIT = 1024
 TIMEOUT_S = 2
 
 
@@ -128,7 +130,7 @@ def _atomic_write(path: Path, payload: bytes) -> None:
 
 def _send(
     url: str, thread: str, token: str, body: bytes | None
-) -> tuple[int, str | None]:
+) -> tuple[int, str | None, str | None]:
     origin = urlsplit(url)
     host = origin.hostname or ""
     if host == "localhost":
@@ -152,7 +154,14 @@ def _send(
     try:
         connection.request(method, endpoint, body, headers)
         with connection.getresponse() as response:
-            return response.status, response.getheader("Retry-After")
+            code = None
+            if not 200 <= response.status < 300:
+                with suppress(OSError, http.client.HTTPException, ValueError):
+                    error = json.loads(response.read(ERROR_BODY_LIMIT))
+                    candidate = error.get("code") if isinstance(error, dict) else None
+                    if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", candidate):
+                        code = candidate
+            return response.status, response.getheader("Retry-After"), code
     finally:
         connection.close()
 
@@ -165,6 +174,31 @@ def _fingerprint(token: str, body: bytes | None, export: Path | None) -> bytes:
         stat = export.stat()
         placed = f"{stat.st_dev}:{stat.st_ino}".encode()
     return hashlib.sha256(token.encode() + b"\0" + (body or b"") + b"\0" + placed).hexdigest().encode()
+
+
+def _export_dir(path: Path, state: Path, plan_cwd: str) -> Path:
+    cwd = Path.cwd()
+    git_paths = local_runs.git(
+        cwd, "rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"
+    ).splitlines()
+    if len(git_paths) == 3:
+        checkout, git_dir, common_dir = git_paths
+        common = (cwd / common_dir).resolve()
+        root = Path(checkout).resolve()
+        if common.name == ".git" and common != Path(git_dir).resolve():
+            root = common.parent
+        research = Path(f"{root}.research") / "agentpace"
+        try:
+            research.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return root / ".agentpace"
+        return research
+
+    checkout = Path(plan_cwd).resolve()
+    research = Path(f"{checkout}.research") if checkout.name else checkout
+    if path.parent.is_relative_to(checkout) or path.parent.is_relative_to(research):
+        return path.parent
+    return state.parent
 
 
 def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: str) -> None:
@@ -187,11 +221,7 @@ def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: 
         if len(html) > HTML_LIMIT:
             raise ValueError("ETA HTML exceeds the T3 view limit")
 
-        cwd = Path(plan["cwd"]).resolve()
-        research = cwd.with_name(cwd.name + ".research") if cwd.name else cwd
-        parent = path.parent
-        if not (parent.is_relative_to(cwd) or parent.is_relative_to(research)):
-            parent = state.parent
+        parent = _export_dir(path, state, plan["cwd"])
         prefix = f"agentpace-{state.stem}-{local_runs.identity(str(path))}-"
         export = parent / (prefix + hashlib.sha256(html).hexdigest()[:20] + ".html")
         body = json.dumps(
@@ -208,15 +238,16 @@ def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: 
     if export is not None and not export_exists:
         _atomic_write(export, html)
         fingerprint = _fingerprint(token, body, export)
-    status, retry_after = _send(url, thread, token, body)
+    status, retry_after, code = _send(url, thread, token, body)
     if status == 429:
         delay = 1
         if retry_after and retry_after.isascii() and retry_after.isdigit():
             delay = max(1, min(int(retry_after), 60))
         sleep(delay)
-        status, _ = _send(url, thread, token, body)
+        status, _, code = _send(url, thread, token, body)
     if not 200 <= status < 300:
-        _warn(f"T3 estimate panel update failed (HTTP {status}).")
+        detail = f"{status} {code}" if code else str(status)
+        _warn(f"T3 estimate panel update failed (HTTP {detail}).")
         return
     _atomic_write(state, fingerprint)
     if export is not None:
