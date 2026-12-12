@@ -662,6 +662,19 @@ def estimate(
     human: HumanPart | None = None,
 ) -> PlanRange:
     """Simulate a plan. Every result is a range, so no single number can be misread as a promise."""
+    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human)
+    return plan
+
+
+def simulate(
+    model: Model,
+    tasks: Sequence[Task],
+    agent_cap: int,
+    draws: int = DEFAULT_DRAWS,
+    seed: int = DEFAULT_SEED,
+    human: HumanPart | None = None,
+) -> tuple[PlanRange, list[float]]:
+    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
     if agent_cap < 1:
         raise ValueError("agent_cap must be at least 1")
     if not tasks:
@@ -755,7 +768,7 @@ def estimate(
         )
     path, path_count = max(paths.items(), key=lambda item: (item[1], item[0]))
     total_p50, total_p80, total_p90 = (quantile(totals, q) for q in QUANTILES)
-    return PlanRange(
+    plan = PlanRange(
         p50=total_p50,
         p80=total_p80,
         p90=total_p90,
@@ -776,21 +789,29 @@ def estimate(
         human=human or HumanPart(),
         outcomes=model.outcomes,
     )
+    return plan, totals
+
+
+def cell_distribution(
+    model: Model, query: Mapping[str, str | None], draws: int, rng: random.Random
+) -> list[float]:
+    """Simulated durations for one task in a new session, sorted."""
+    cell = model.locate(query)
+    effects = model.session_effects
+    shared = rng.choices(effects, k=draws) if effects else [0.0] * draws
+    noise = cell.pool.draw(rng, draws)
+    spread = math.sqrt(cell.v)
+    return sorted(
+        _clamped_exp(cell.mu + rng.gauss(0.0, spread) + b + e)
+        for b, e in zip(shared, noise, strict=True)
+    )
 
 
 def cell_quantiles(
     model: Model, query: Mapping[str, str | None], draws: int, rng: random.Random
 ) -> tuple[float, float, float]:
     """P50/P80/P90 for one task in a new session. Used by the backtest."""
-    cell = model.locate(query)
-    effects = model.session_effects
-    shared = rng.choices(effects, k=draws) if effects else [0.0] * draws
-    noise = cell.pool.draw(rng, draws)
-    spread = math.sqrt(cell.v)
-    values = sorted(
-        _clamped_exp(cell.mu + rng.gauss(0.0, spread) + b + e)
-        for b, e in zip(shared, noise, strict=True)
-    )
+    values = cell_distribution(model, query, draws, rng)
     p50, p80, p90 = (quantile(values, q) for q in QUANTILES)
     return p50, p80, p90
 
