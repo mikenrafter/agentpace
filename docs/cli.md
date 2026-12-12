@@ -184,7 +184,7 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--review-capacity TEXT` | none | Your own review capacity, such as `"4 PRs a day"`. Shown verbatim on its own line under the human part line, as stated by you: not measured and never applied to the range. Nothing is parsed or computed from it. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Stored with the forecast when `--record` is given. |
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
 | `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
-| `--tokens` | off | Also print a token range for the plan, last; see [Tokens](#tokens) below. A second target: never a duration, a cost or a share of a usage window. |
+| `--tokens` | off | Also print a token range for the plan, after the plan's output; see [Tokens](#tokens) below. A second target: never a duration, a cost or a share of a usage window. |
 
 `--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
 
@@ -230,7 +230,7 @@ A model with no completed run reads `<model> none`, and a plan that names no mod
 
 ### Tokens
 
-With `--tokens`, two more lines print last, after the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
+With `--tokens`, two more lines print after the plan's output, past the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
 
 ```text
 Tokens for the plan: P50 <tokens>, P80 <tokens>, P90 <tokens> (input plus output tokens as each harness's reader counted them; the readers differ on cached input, so counts from different harnesses do not compare)
@@ -241,10 +241,10 @@ The range is the definition fixed before any token forecast was scored: the `shr
 
 The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above.
 
-No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. The two lines are then one, naming those tasks, and `tokens` in `--json` is `null`:
+No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them:
 
 ```text
-Tokens for the plan: not given. <ids> fall in cells with too few runs, and the broader runs of that kind come from harnesses whose readers count cached input differently, so a range would mix two counts.
+Tokens for the plan: not given. <ids> fall in cells with too few runs, and the broader runs they lean on come from harnesses whose readers count cached input differently, so a range would mix two counts.
 ```
 
 When the rows hold fewer than 10 completed runs with a token count, one line takes the range's place and `tokens` in `--json` is `null`:
@@ -319,7 +319,8 @@ One JSON object. Every duration is in seconds, as a number.
 | `model_last_week` | object | One key per model the plan names, in plan order, as looked up: the latest ISO week holding a completed run of that model, or `null` when there is none. `{}` when the plan names no model. |
 | `human` | object | The human part. `status` is `not measured` or `measured`, and `included_in_total` is always `false`: no allowance for the human part is added to the total (waits shorter than the idle cap sit inside the session clock already). When measured, it also holds `source`, `per_turn_p50`, `per_turn_p80`, `per_turn_p90` (seconds per human turn), `gaps` and `sessions`. With `--review-capacity`, it holds `review_capacity_stated`, your text as given, stripped. Keys without a value are left out. |
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
-| `tokens` | object or `null` | Present only with `--tokens`, as the last key: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
+| `tokens` | object or `null` | Present only with `--tokens`, after the plan's own keys: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
+| `tokens_withheld_for` | list of strings | Present only when `--tokens` withheld the range to avoid mixing two ways of counting tokens, directly after `tokens`: the task ids the `not given` line names, in plan order. Absent when a range prints and when the rows hold too few runs with a token count. |
 
 The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
 
