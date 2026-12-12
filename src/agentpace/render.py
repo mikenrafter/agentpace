@@ -286,10 +286,13 @@ def tokens_text(part: TokenPart) -> str:
     found = part.found
     if found is None and part.mixed:
         *first, last = part.mixed
-        ids = f"{', '.join(first)} and {last}" if first else last
+        if first:
+            named = f"{', '.join(first)} and {last} fall in cells with too few runs, and the "
+            named += "broader runs they lean on"
+        else:
+            named = f"{last} falls in a cell with too few runs, and the broader runs it leans on"
         lines = [
-            f"Tokens for the plan: not given. {ids} fall in cells with too few "
-            "runs, and the broader runs they lean on come from harnesses whose readers count "
+            f"Tokens for the plan: not given. {named} come from harnesses whose readers count "
             "cached input differently, so a range would mix two counts."
         ]
     elif found is None:
