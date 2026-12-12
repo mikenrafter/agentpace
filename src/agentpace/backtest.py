@@ -915,7 +915,7 @@ def project_plans(
 
 def token_forecasts(
     folds: Sequence[Fold], seed: int, harness: str | None = None
-) -> tuple[dict[str, list[Forecast]], dict[str, list[Forecast]]]:
+) -> tuple[dict[str, list[Forecast]], dict[str, list[Forecast]], list[str]]:
     """Token forecasts per run and per whole session, each beside the global median.
 
     Each fold fits `tok.fit` on its training rows. A held-out run is a one-task plan; a held-out
@@ -923,8 +923,10 @@ def token_forecasts(
     actual is their sum. Only completed runs that recorded tokens are scored, of `harness` when
     one is given. The global median is the training median per run, times the runs for a session.
     Every plan seeds its own `f"{seed}:tokens"` stream, as `tok.forecast` does, so no duration
-    stream is touched. A fold whose training rows hold too few recorded runs is skipped."""
+    stream is touched. A fold whose training rows hold too few recorded runs is skipped, and so
+    is one with no run to score; the names of the folds fitted and scored are returned last."""
     runs: dict[str, list[Forecast]] = {"agentpace": [], "global-median": []}
+    names: list[str] = []
     sessions: dict[str, list[Forecast]] = {"agentpace": [], "global-median": []}
     for fold in folds:
         try:
@@ -938,6 +940,9 @@ def token_forecasts(
             for row in fold.test
             if tok.recorded(row) and (harness is None or row["harness"] == harness)
         ]
+        if not scored:
+            continue
+        names.append(fold.name)
         cache: dict[tuple[str, ...], tok.TokenRange] = {}
         for row in scored:
             key = (row["task_kind"], row["risk"], row["model"])
@@ -964,7 +969,7 @@ def token_forecasts(
             sessions["agentpace"].append(Forecast(found.p50, found.p80, found.p90, actual, batch))
             guess = median * len(members)
             sessions["global-median"].append(Forecast(guess, guess, guess, actual, batch))
-    return runs, sessions
+    return runs, sessions, names
 
 
 def _token_scores(
@@ -987,9 +992,10 @@ def _token_scores(
 def token_period(
     folds: Sequence[Fold], seed: int, harness: str | None, period: str
 ) -> dict[str, Any]:
-    """Per-run and whole-session token scores over `folds`, each interval on a stream of its own."""
-    runs, sessions = token_forecasts(folds, seed, harness)
-    found: dict[str, Any] = {"folds": [fold.name for fold in folds]}
+    """Per-run and whole-session token scores over `folds`, each interval on a stream of its own.
+    Only the folds fitted and scored are listed."""
+    runs, sessions, names = token_forecasts(folds, seed, harness)
+    found: dict[str, Any] = {"folds": names}
     if not runs["agentpace"]:
         return {**found, "status": "could not run (no scored run recorded tokens)"}
     found["status"] = "ok"
@@ -1023,6 +1029,16 @@ def token_medians(rows: Sequence[Row]) -> dict[str, float]:
     return {name: est.quantile(sorted(counts[name]), 0.5) for name in sorted(counts)}
 
 
+def token_shared_models(rows: Sequence[Row]) -> list[str]:
+    """Models with runs a token fit could use from more than one harness, by name. Where there
+    is none, the model level keeps each harness's counts apart."""
+    harnesses: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        if tok.recorded(row):
+            harnesses[row["model"]].add(row["harness"])
+    return sorted(model for model, found in harnesses.items() if len(found) > 1)
+
+
 def token_report(
     time: Sequence[Fold],
     locked: Sequence[Fold],
@@ -1047,6 +1063,9 @@ def token_report(
     if locked_status == "ok":
         found["locked"] = token_period(locked, seed, harness, "locked")
     found["medians"] = token_medians(rows)
+    shared = token_shared_models(rows)
+    if shared:
+        found["shared_models"] = shared  # only when some model is shared, so no key moves
     return found
 
 

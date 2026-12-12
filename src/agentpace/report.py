@@ -655,9 +655,10 @@ def _token_period(title: str, found: dict[str, Any]) -> list[str]:
     ]
 
 
-def _token_counts(medians: dict[str, float]) -> list[str]:
+def _token_counts(medians: dict[str, float], shared: Sequence[str] = ()) -> list[str]:
     """How each reader counts, with the median run of every harness in the rows. The sentence
-    on pooling prints only when more than one harness has runs to pool."""
+    on pooling prints only when more than one harness has runs to pool, and says the model level
+    keeps them apart only when no model is shared between harnesses."""
     if not medians:
         return []
     parts = [
@@ -672,10 +673,13 @@ def _token_counts(medians: dict[str, float]) -> list[str]:
     )
     if len(medians) > 1:
         pooled = "both" if len(medians) == 2 else "them all"
-        text += (
-            f" One fit pools {pooled}, apart only at the model level, so a cell that leans on its "
-            "kind is scored in mixed counts."
-        )
+        if shared:
+            text += f" One fit pools {pooled}, so cells are scored in mixed counts."
+        else:
+            text += (
+                f" One fit pools {pooled}, apart only at the model level, so a cell that leans on "
+                "its kind is scored in mixed counts."
+            )
     return [text, ""]
 
 
@@ -690,7 +694,7 @@ def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
         if not forward
         else f"{'week' if len(forward) == 1 else 'weeks'} {', '.join(forward)} in these rows"
     )
-    scope = "" if found["harness"] == "all" else f" `{found['harness']}` runs and"
+    scope = " runs and" if found["harness"] == "all" else f" `{found['harness']}` runs and"
     lines = [
         "## Tokens",
         "",
@@ -703,7 +707,7 @@ def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
         "not a cost. A run that did not complete, or recorded no token count, is left out of "
         "training and of scoring.",
         "",
-        *_token_counts(found.get("medians", {})),
+        *_token_counts(found.get("medians", {}), found.get("shared_models", ())),
         f"The weeks up to {found['public_last_week']} were public when this definition was "
         "fixed, so on them this is not a forward test. Later weeks are its forward test: "
         f"{later}.",
@@ -718,11 +722,16 @@ def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
         "",
     ]
     time = found["time"]
-    lines += _token_period(f"Selection folds, weeks {', '.join(time['folds'])}.", time)
+    lines += _token_period(_token_title("Selection folds", time["folds"]), time)
     if locked["status"] != "ok":
         return [*lines, f"Locked holdout: {locked['status']}.", ""]
     held = found["locked"]
-    return [*lines, *_token_period(f"Locked holdout, weeks {', '.join(held['folds'])}.", held)]
+    return [*lines, *_token_period(_token_title("Locked holdout", held["folds"]), held)]
+
+
+def _token_title(period: str, folds: Sequence[str]) -> str:
+    """The folds actually fitted and scored; none when the token fit could not run."""
+    return f"{period}, weeks {', '.join(folds)}." if folds else f"{period}."
 
 
 def _loss_section(losses: Sequence[dict[str, Any]], winner: str) -> list[str]:

@@ -240,7 +240,11 @@ class FullRun(unittest.TestCase):
         other = json.loads(report.to_json(found))
         del other["tokens"]
         self.assertEqual(stripped, other)
-        self.assertIn("Selection folds, weeks", report.markdown(found))
+        self.assertEqual(found["tokens"]["time"]["folds"], [])
+        self.assertIn(
+            "Selection folds. Could not run (no scored run recorded tokens).",
+            report.markdown(found),
+        )
 
     def test_the_forecasts_are_the_definitions(self):
         folds = backtest.time_folds(self.rows)
@@ -249,7 +253,7 @@ class FullRun(unittest.TestCase):
             mock.patch.object(backtest, "CELL_DRAWS", 300),
             mock.patch.object(backtest, "PLAN_DRAWS", 200),
         ):
-            runs, sessions = backtest.token_forecasts([fold], backtest.SEED, "claude-code")
+            runs, sessions, _ = backtest.token_forecasts([fold], backtest.SEED, "claude-code")
         scored = [r for r in fold.test if tokens.recorded(r)]
         self.assertEqual(len(runs["agentpace"]), len(scored))
         first = scored[0]
@@ -282,7 +286,7 @@ class FullRun(unittest.TestCase):
             item["tokens"] = 0
         folds = backtest.time_folds(rows)
         with mock.patch.object(backtest, "CELL_DRAWS", 300):
-            runs, _ = backtest.token_forecasts(folds, backtest.SEED)
+            runs, _, _ = backtest.token_forecasts(folds, backtest.SEED)
         expected = sum(1 for fold in folds for r in fold.test if tokens.recorded(r))
         self.assertEqual(len(runs["agentpace"]), expected)
         self.assertTrue(all(f.actual > 0 for f in runs["agentpace"]))
@@ -295,7 +299,7 @@ class FullRun(unittest.TestCase):
             mock.patch.object(backtest, "PLAN_DRAWS", 200),
             mock.patch.object(backtest, "BOOTSTRAPS", 100),
         ):
-            runs, sessions = backtest.token_forecasts(time, backtest.SEED, "claude-code")
+            runs, sessions, _ = backtest.token_forecasts(time, backtest.SEED, "claude-code")
             for part, found in (("runs", runs), ("sessions", sessions)):
                 rng = random.Random(f"{backtest.SEED}:tokens-intervals:time:{part}")
                 expected = backtest.intervals(found, "agentpace", ["global-median"], rng)
@@ -421,6 +425,70 @@ class Readers(unittest.TestCase):
         self.assertEqual(report._token_counts({}), [])
 
 
+class OtherDatasets(unittest.TestCase):
+    """What prints for rows other than the published ones."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = _with_tokens(dataset(sessions=60, runs_per_session=8, weeks=6))
+        cls.folds = backtest.time_folds(cls.rows)
+
+    def test_without_the_selection_harness_the_runs_are_still_named(self):
+        with (
+            mock.patch.object(backtest, "CELL_DRAWS", 300),
+            mock.patch.object(backtest, "PLAN_DRAWS", 200),
+            mock.patch.object(backtest, "BOOTSTRAPS", 100),
+        ):
+            found = backtest.token_report(self.folds[:2], [], "no", backtest.SEED, None, self.rows)
+        self.assertEqual(found["harness"], "all")
+        stored = json.loads(report.to_json(found))
+        text = "\n".join(report._tokens_section(stored, {"status": "no"}))
+        self.assertIn("the locked holdout, scoring runs and sessions as above,", text)
+
+    def test_a_fold_that_cannot_fit_is_not_listed(self):
+        first, *rest = self.folds[:3]
+        bare = [{k: v for k, v in r.items() if k != "tokens"} for r in first.train]
+        folds = [backtest.Fold(first.name, bare, first.test), *rest]
+        with (
+            mock.patch.object(backtest, "CELL_DRAWS", 300),
+            mock.patch.object(backtest, "BOOTSTRAPS", 100),
+        ):
+            found = backtest.token_period(folds, backtest.SEED, None, "time")
+        names = [fold.name for fold in rest]
+        self.assertEqual(found["folds"], names)
+        self.assertEqual(found["runs"]["rows"], sum(len(f.test) for f in rest))
+        title = report._token_period(report._token_title("Selection folds", found["folds"]), found)
+        self.assertTrue(title[0].startswith(f"Selection folds, weeks {', '.join(names)}. "))
+        self.assertEqual(report._token_title("Locked holdout", []), "Locked holdout.")
+
+    def test_a_shared_model_drops_the_model_level_clause(self):
+        rows = [
+            row(harness="codex", model="m", tokens=10),
+            row(harness="opencode", model="m", tokens=20),
+            row(harness="opencode", model="n", tokens=20),
+            row(harness="cline", model="n", tokens=0),
+        ]
+        self.assertEqual(backtest.token_shared_models(rows), ["m"])
+        self.assertEqual(backtest.token_shared_models(rows[1:]), [])
+        (text, _) = report._token_counts({"codex": 10.0, "opencode": 20.0}, ["m"])
+        self.assertTrue(text.endswith(". One fit pools both, so cells are scored in mixed counts."))
+        self.assertNotIn("model level", text)
+        (text, _) = report._token_counts({"a": 1.0, "b": 2.0, "c": 3.0}, ["m"])
+        self.assertTrue(
+            text.endswith(" One fit pools them all, so cells are scored in mixed counts.")
+        )
+        (text, _) = report._token_counts({"a": 1.0, "b": 2.0}, [])
+        self.assertTrue(text.endswith(f"One fit pools both, {POOLED}"))
+
+    def test_the_shared_models_key_is_added_only_when_one_is_shared(self):
+        found = backtest.token_report([], [], "no", 1, None, [row(harness="codex", model="m")])
+        self.assertNotIn("shared_models", found)
+        rows = [row(harness="codex", model="m"), row(harness="cline", model="m")]
+        found = backtest.token_report([], [], "no", 1, None, rows)
+        self.assertEqual(list(found)[-2:], ["medians", "shared_models"])
+        self.assertEqual(found["shared_models"], ["m"])
+
+
 class Published(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -430,6 +498,7 @@ class Published(unittest.TestCase):
         self.assertEqual(list(self.stored)[-3:], ["tokens", "losses", "calibration"])
         found = self.stored["tokens"]
         self.assertEqual(list(found), TOP_KEYS)
+        self.assertNotIn("shared_models", found)
         self.assertEqual(found["method"], "shrunk")
         self.assertEqual(list(found["medians"]), ["claude-code", "codex"])
         text = (REPO / "docs" / "backtest.md").read_text(encoding="utf-8")
