@@ -278,7 +278,7 @@ TOKENS_COUNTED = (
 )
 TOKENS_NOT_A_COST = (
     "Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the "
-    "published backtest report, under Tokens, before planning on the P80."
+    "published backtest report, under Tokens, before planning on any of the three."
 )
 
 
