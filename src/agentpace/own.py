@@ -8,10 +8,11 @@ estimate prints pools both sides exactly as it did before.
 from __future__ import annotations
 
 import statistics
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from agentpace import schema
+from agentpace.clock import Key
 from agentpace.estimate import Task
 from agentpace.schema import Row
 
@@ -36,13 +37,6 @@ class Cell:
     seed: Side
 
 
-def unpublished(seed: Sequence[Row], local: Sequence[Row]) -> list[Row]:
-    """Your local rows the seed lacks. A run is matched on `schema.dedupe_key`, the key `share`
-    and the pooling use, so a published run counts once, on the seed's side, even if relabeled."""
-    published = {schema.dedupe_key(row) for row in seed}
-    return [row for row in local if schema.dedupe_key(row) not in published]
-
-
 def _levels(task: Task) -> tuple[str, ...]:
     """The cell the task is looked up in, as the plan boundary left it: kind, risk, and model
     when one is named. Never a broader fallback cell."""
@@ -61,12 +55,17 @@ def _side(rows: Sequence[Row], levels: tuple[str, ...]) -> Side:
     return Side(n=len(durations), median_s=None if median is None else float(median))
 
 
-def beside(tasks: Sequence[Task], seed: Sequence[Row], local: Sequence[Row]) -> tuple[Cell, ...]:
-    """One entry per distinct cell the plan names, in plan order. Empty when every local row is
-    published, or there is none: then there is nothing of yours to show."""
-    yours = unpublished(seed, local)
+def beside(
+    tasks: Sequence[Task], rows: Sequence[Row], seed_keys: Collection[Key]
+) -> tuple[Cell, ...]:
+    """One entry per distinct cell the plan names, in plan order, from the pooled rows the fit
+    read. A row whose run key (`schema.dedupe_key`, the key `share` and the pooling use) is in the
+    seed is on the seed's side, with the labels the pool gives it; any other row is yours. So the
+    two sides of a cell add up to the rows the pool holds in it. Empty when no row is yours."""
+    yours = [row for row in rows if schema.dedupe_key(row) not in seed_keys]
     if not yours:
         return ()
+    seed = [row for row in rows if schema.dedupe_key(row) in seed_keys]
     cells = dict.fromkeys(_levels(task) for task in tasks)
     return tuple(
         Cell(cell=" x ".join(levels), yours=_side(yours, levels), seed=_side(seed, levels))

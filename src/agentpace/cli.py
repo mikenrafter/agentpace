@@ -314,18 +314,22 @@ def _dataset(sources: Sequence[str]) -> list[schema.Row]:
     return rows
 
 
-def _own_runs(tasks: Sequence[estimate.Task], data: Sequence[str]) -> tuple[own.Cell, ...]:
-    """Your runs beside the seed's, for the default pool only: rows passed with --data were
-    chosen, and with no unpublished local row there is nothing of yours to show. An output only;
-    the rows the fit reads are `_dataset`'s, untouched."""
-    if data:
-        return ()
-    store = paths.local_runs()
-    local = schema.read_dataset([store]) if store.exists() else []
-    if not local:
-        return ()
-    seed = paths.seed_dir()
-    return own.beside(tasks, schema.read_dataset([seed]) if seed.exists() else [], local)
+def _pool(sources: Sequence[str]) -> tuple[list[schema.Row], set[clock.Key]]:
+    """`_dataset`'s rows, and the run keys of the bundled seed's rows among them. With --data the
+    rows were chosen and no key is the seed's. The default pool is read here source by source, so
+    the seed is parsed once: the seed's rows, then your store's over them, one row per run key and
+    the last source winning, in key order, as `schema.read_dataset` pools them."""
+    if sources:
+        return _dataset(sources), set()
+    seed_dir, store = paths.seed_dir(), paths.local_runs()
+    seed = schema.read_dataset([seed_dir]) if seed_dir.exists() else []
+    merged = {schema.dedupe_key(row): row for row in seed}
+    seed_keys = set(merged)
+    if store.exists():
+        merged.update((schema.dedupe_key(row), row) for row in schema.read_dataset([store]))
+    if not merged:
+        raise ValueError("no runs found; run `agentpace ingest` or pass --data")
+    return [merged[key] for key in sorted(merged)], seed_keys
 
 
 def _plan_text(args: argparse.Namespace) -> str:
@@ -406,7 +410,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     except json.JSONDecodeError:
         raise ValueError("the plan is not valid JSON") from None
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
     caps = clock.estimate_caps(args.data)
     # Only the default pool takes in rows unasked; rows passed with --data were chosen.
@@ -421,8 +425,9 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
     plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
-    # Never beside the shipped example, whose output the README quotes byte for byte.
-    mine = () if args.example else _own_runs(tasks, args.data)
+    # Your runs beside the seed's: the default pool only, since rows passed with --data were
+    # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
+    mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
     if args.json:
         print(render.plan_json(plan, caps.as_dict() if caps.shown else None, mine))
     else:
@@ -503,7 +508,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
     tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
     tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     caps = clock.estimate_caps(args.data)
     # The rows are shared, so the note is printed once for both sides.
     experimental = None if args.data else _experimental_rows_note(rows)
@@ -513,7 +518,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
     human = _human_part(paths.turns_file())
     plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
     plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
-    mine = (_own_runs(tasks_a, args.data), _own_runs(tasks_b, args.data))
+    mine = (
+        ((), ())
+        if args.data
+        else (own.beside(tasks_a, rows, seed_keys), own.beside(tasks_b, rows, seed_keys))
+    )
     if args.json:
         print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
