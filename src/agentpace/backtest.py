@@ -1012,16 +1012,29 @@ def token_period(
     return found
 
 
+def token_medians(rows: Sequence[Row]) -> dict[str, float]:
+    """The median run's tokens per harness, over the runs a token fit could use, by harness
+    name. Each harness's reader counts tokens its own way, so the report prints these side by
+    side. Counting only: no random number is used."""
+    counts: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if tok.recorded(row):
+            counts[row["harness"]].append(float(row["tokens"]))
+    return {name: est.quantile(sorted(counts[name]), 0.5) for name in sorted(counts)}
+
+
 def token_report(
     time: Sequence[Fold],
     locked: Sequence[Fold],
     locked_status: str,
     seed: int,
     harness: str | None,
+    rows: Sequence[Row],
 ) -> dict[str, Any]:
     """The token range scored on the folds the durations use. Descriptive only: it never
     chooses anything and never enters the losses list. The holdout's entry follows its status,
-    as every other holdout number does."""
+    as every other holdout number does. The medians per harness were added last, after the
+    scores had been published, so no earlier key moves."""
     found: dict[str, Any] = {
         "method": tok.METHOD,
         "harness": harness or "all",
@@ -1033,6 +1046,7 @@ def token_report(
     }
     if locked_status == "ok":
         found["locked"] = token_period(locked, seed, harness, "locked")
+    found["medians"] = token_medians(rows)
     return found
 
 
@@ -1178,7 +1192,9 @@ def run(
         locked_losses += _plan_losses("locked", report["locked"]["plans"])
     # Added in 0.19.0 just before the losses, so no earlier key moves and the calibration stays
     # last. Fitted on copies of the rows with tokens as the target, so no duration number moves.
-    report["tokens"] = token_report(time, locked, report["locked"]["status"], seed, population)
+    report["tokens"] = token_report(
+        time, locked, report["locked"]["status"], seed, population, rows
+    )
     report["losses"] = report_losses + locked_losses
     report["calibration"] = calibrated
     return report

@@ -655,6 +655,34 @@ def _token_period(title: str, found: dict[str, Any]) -> list[str]:
     ]
 
 
+def _token_counts(medians: dict[str, float]) -> list[str]:
+    """How each reader counts, with the median run of every harness in the rows. The sentence
+    on pooling prints only when more than one harness has runs to pool."""
+    if not medians:
+        return []
+    parts = [
+        f"{value:,.0f}{' tokens' if i == 0 else ''} for {name}"
+        for i, (name, value) in enumerate(medians.items())
+    ]
+    text = (
+        "Each reader counts tokens its own way. The Claude Code reader leaves cache reads and "
+        "writes out; the Codex reader subtracts nothing for cached input, by a reading of the "
+        "adapter and the rows, not checked against Codex's source. The median run holds "
+        f"{_listed(parts)}."
+    )
+    if len(medians) > 1:
+        pooled = "both" if len(medians) == 2 else "them all"
+        text += (
+            f" One fit pools {pooled}, apart only at the model level, so a cell that leans on its "
+            "kind is scored in mixed counts."
+        )
+    return [text, ""]
+
+
+def _listed(items: Sequence[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
 def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
     forward = found["forward_weeks"]
     later = (
@@ -675,6 +703,7 @@ def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
         "not a cost. A run that did not complete, or recorded no token count, is left out of "
         "training and of scoring.",
         "",
+        *_token_counts(found.get("medians", {})),
         f"The weeks up to {found['public_last_week']} were public when this definition was "
         "fixed, so on them this is not a forward test. Later weeks are its forward test: "
         f"{later}.",

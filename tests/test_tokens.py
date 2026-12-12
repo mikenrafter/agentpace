@@ -19,7 +19,15 @@ from tests.synthetic import dataset, row
 
 REPO = Path(__file__).resolve().parent.parent
 PERIOD_KEYS = ["folds", "status", "runs", "sessions"]
-TOP_KEYS = ["method", "harness", "public_last_week", "forward_weeks", "time", "locked"]
+TOP_KEYS = ["method", "harness", "public_last_week", "forward_weeks", "time", "locked", "medians"]
+READERS = (
+    "Each reader counts tokens its own way. The Claude Code reader leaves cache reads and writes "
+    "out; the Codex reader subtracts nothing for cached input, by a reading of the adapter and the "
+    "rows, not checked against Codex's source. The median run holds "
+)
+POOLED = (
+    "apart only at the model level, so a cell that leans on its kind is scored in mixed counts."
+)
 
 
 def _small_run(rows, **kwargs):
@@ -303,6 +311,15 @@ class FullRun(unittest.TestCase):
             self.assertIn(entry["metric"], (*backtest.ERROR_METRICS, "coverage80"))
             self.assertNotIn("token", json.dumps(entry))
 
+    def test_a_single_harness_prints_its_median_and_no_pooling(self):
+        medians = self.result["tokens"]["medians"]
+        self.assertEqual(medians, backtest.token_medians(self.rows))
+        self.assertEqual(list(medians), ["claude-code"])
+        section = self.text.split("## Tokens")[1].split("\n## ")[0]
+        value = self.stored["tokens"]["medians"]["claude-code"]
+        self.assertIn(f"{READERS}{value:,.0f} tokens for claude-code.\n", section)
+        self.assertNotIn("One fit pools", section)
+
     def test_the_section_sits_after_the_calibration_and_before_the_losses(self):
         title = "## Tokens"
         self.assertLess(self.text.index("## Calibration across the range"), self.text.index(title))
@@ -339,7 +356,7 @@ class FullRun(unittest.TestCase):
 
     def test_later_weeks_are_named_as_the_forward_test(self):
         with mock.patch.object(backtest, "TOKENS_PUBLIC_LAST_WEEK", "2026-W04"):
-            found = backtest.token_report([], [], "not enough data", 1, None)
+            found = backtest.token_report([], [], "not enough data", 1, None, [])
             self.assertEqual(found["forward_weeks"], [])
             self.assertNotIn("locked", found)
         folds = backtest.time_folds(self.rows)
@@ -348,19 +365,60 @@ class FullRun(unittest.TestCase):
         stored = {**self.stored["tokens"], "forward_weeks": weeks}
         lines = report._tokens_section(stored, self.stored["locked"])
         self.assertIn(
-            "Later weeks are its forward test: weeks 2026-W05, 2026-W06 in these rows.", lines[4]
+            "Later weeks are its forward test: weeks 2026-W05, 2026-W06 in these rows.", lines[6]
         )
 
     def test_no_holdout_entry_without_holdout_results(self):
         early = [r for r in self.rows if r["week"] <= "2026-W04"]
         found = _small_run(early, selection_last_week="2026-W04")
         self.assertNotEqual(found["locked"]["status"], "ok")
-        self.assertEqual(list(found["tokens"]), TOP_KEYS[:-1])
+        self.assertEqual(list(found["tokens"]), [k for k in TOP_KEYS if k != "locked"])
         self.assertEqual(
             report.to_json(found["tokens"]["time"]), report.to_json(self.result["tokens"]["time"])
         )
         section = report.markdown(found).split("## Tokens")[1].split("\n## ")[0]
         self.assertIn(f"Locked holdout: {found['locked']['status']}.", section)
+
+
+class Readers(unittest.TestCase):
+    """How each reader counts, with the median run per harness generated from the rows."""
+
+    def test_the_medians_per_harness_over_recorded_runs(self):
+        rows = [
+            row(harness="codex", tokens=10),
+            row(harness="codex", tokens=30),
+            row(harness="codex", tokens=1_000_000, outcome="failed"),
+            row(harness="claude-code", tokens=5),
+            row(harness="claude-code", tokens=0),
+            row(harness="gemini-cli", tokens=None),
+        ]
+        found = backtest.token_medians(rows)
+        self.assertEqual(found, {"claude-code": 5.0, "codex": 20.0})
+        self.assertEqual(list(found), ["claude-code", "codex"])
+
+    def test_two_harnesses_print_the_passage_as_ruled(self):
+        lines = report._token_counts({"claude-code": 6242.0, "codex": 1454000.0})
+        self.assertEqual(
+            lines,
+            [
+                f"{READERS}6,242 tokens for claude-code and 1,454,000 for codex. One fit pools "
+                f"both, {POOLED}",
+                "",
+            ],
+        )
+
+    def test_one_harness_prints_no_pooling(self):
+        (text, _) = report._token_counts({"claude-code": 6242.0})
+        self.assertEqual(text, f"{READERS}6,242 tokens for claude-code.")
+        self.assertNotIn("pools", text)
+
+    def test_three_harnesses_in_name_order(self):
+        (text, _) = report._token_counts({"a": 1.0, "b": 2.0, "c": 3000.0})
+        self.assertTrue(text.startswith(f"{READERS}1 tokens for a, 2 for b and 3,000 for c."))
+        self.assertTrue(text.endswith(f"One fit pools them all, {POOLED}"))
+
+    def test_no_recorded_run_prints_nothing(self):
+        self.assertEqual(report._token_counts({}), [])
 
 
 class Published(unittest.TestCase):
@@ -373,6 +431,12 @@ class Published(unittest.TestCase):
         found = self.stored["tokens"]
         self.assertEqual(list(found), TOP_KEYS)
         self.assertEqual(found["method"], "shrunk")
+        self.assertEqual(list(found["medians"]), ["claude-code", "codex"])
+        text = (REPO / "docs" / "backtest.md").read_text(encoding="utf-8")
+        for name, value in found["medians"].items():
+            self.assertIn(f"{value:,.0f}", text)
+            self.assertIn(f" for {name}", text)
+        self.assertIn(f"One fit pools both, {POOLED}", text)
         self.assertEqual(found["public_last_week"], "2026-W49")
         self.assertEqual(found["harness"], self.stored["selection"]["harness"])
         self.assertEqual(found["time"]["folds"], self.stored["splits"]["time"]["folds"])

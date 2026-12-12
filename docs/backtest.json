@@ -2348,6 +2348,10 @@
           }
         }
       }
+    },
+    "medians": {
+      "claude-code": 6242.0,
+      "codex": 1454000.0
     }
   },
   "losses": [
