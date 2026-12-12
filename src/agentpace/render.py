@@ -337,6 +337,51 @@ def score_text(forecast: dict[str, Any], score: dict[str, Any], source: str) -> 
     return "\n".join(lines)
 
 
+BEYOND_LAST = "beyond the forecast's 99th percentile"
+
+
+def remaining_text(forecast: dict[str, Any], cut: forecasts.Remaining, from_session: bool) -> str:
+    """A recorded forecast cut at the time elapsed, labelled as that and nothing more: no fit,
+    no backtest of its own, nothing recorded. `from_session` says the elapsed time is a named
+    session's span; otherwise the user gave it."""
+    source = (
+        "that session's span so far on its own clock: finished agent runs plus the gaps between "
+        "them, each gap up to the idle cap"
+        if from_session
+        else "given by you"
+    )
+    past = ", ".join(
+        f"P{key[1:]} {'yes' if cut.past[key] else 'no'}" for key in ("p50", "p80", "p90")
+    )
+    if cut.past_last:
+        left = (
+            f"The time elapsed is past the forecast's 99th percentile ({duration(cut.last_s)}), "
+            "the last point it recorded, so the forecast says nothing about what remains."
+        )
+    else:
+        values = ", ".join(
+            f"P{key[1:]} {BEYOND_LAST if value is None else duration(value)}"
+            for key, value in cut.remaining.items()
+        )
+        left = (
+            f"Time remaining, given the time elapsed: {values} ({cut.longer:.0%} of the "
+            "forecast's simulations ran longer than the time elapsed)"
+        )
+    running = " Runs still going are not in the time elapsed." if from_session else ""
+    return "\n".join(
+        [
+            f"Forecast {forecast['id']}: P50 {duration(forecast['p50'])}, "
+            f"P80 {duration(forecast['p80'])}, P90 {duration(forecast['p90'])}",
+            f"Elapsed: {duration(cut.elapsed_s)} ({source})",
+            f"Elapsed is past: {past}",
+            left,
+            "This is the recorded forecast cut at the time elapsed, not a new forecast: nothing "
+            "was fitted to this session, and this line has no backtest of its own."
+            f"{running} Nothing was recorded.",
+        ]
+    )
+
+
 def _escaped(value: Any) -> str:
     """Ledger text as a JSON string without its quotes: ASCII, and on one line."""
     return json.dumps(str(value))[1:-1]
