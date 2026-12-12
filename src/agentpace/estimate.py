@@ -496,7 +496,8 @@ class Task:
     # The plan's risk as written, kept to say when the lookup used another; None when omitted.
     risk_given: str | None = None
     # True when the written model was read as its public family, to say so in a warning.
-    model_as_family: bool = False
+    # Left out of equality: it changes no lookup, so `compare` still sees the same tasks.
+    model_as_family: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)
