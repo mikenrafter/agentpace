@@ -9,6 +9,7 @@ agentpace [--version] <command> [options]
 | Command | What it does |
 |---|---|
 | [`ingest`](#ingest) | Read local agent history into rows |
+| [`plan-hint`](#plan-hint) | Print a note for a Claude Code hook on plan approval; reads nothing |
 | [`runs`](#runs) | List recent local runs and their references |
 | [`label`](#label) | Correct the kind or risk of one run |
 | [`estimate`](#estimate) | P50/P80/P90 for a plan of tasks |
@@ -27,7 +28,7 @@ agentpace [--version] <command> [options]
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success. `ingest --hook` always exits 0, whatever happened. |
+| 0 | Success. `ingest --hook` and `plan-hint` always exit 0, whatever happened. |
 | 1 | A check found a problem: `validate` found invalid rows, or `backtest --check`, `site --check` or `claims --check` found published files out of date. |
 | 2 | The command refused its input. Either the arguments are wrong (an unknown command, flag or choice; argparse prints the usage), or the input is (a missing path, a plan path that is not a file, an invalid plan, an unknown run reference, or a store whose idle cap does not allow the command). The message is one line on stderr, starting `agentpace:`. |
 
@@ -103,6 +104,28 @@ agentpace: runs.jsonl was filled with a 600 s idle cap, and this ingest asked fo
 ```
 
 `score --session` on one of this store's sessions is refused, for want of a cached start, unless a default-cap ingest of that session also ran, such as `agentpace ingest --out other.jsonl`: any default-cap ingest fills the shared cache, whatever file it wrote, and the cache holds the start that proves the session began after the forecast. The score is then verified, and prints its idle-cap note (see [score](#score)). To get back to one store at the default cap, rebuild it with the two steps above, naming the old file for its cap, such as `runs-600.jsonl`. Rename its record with it, `runs.jsonl.clock.json` to `runs-600.jsonl.clock.json`, so `estimate --data` still reads that file at 600 s; the first ingest then writes a new record at the default. The hook adds to the rebuilt store again.
+
+## plan-hint
+
+```text
+agentpace plan-hint
+```
+
+For a Claude Code `PreToolUse` hook matching `ExitPlanMode`, the tool call that puts a plan up for approval. It takes no option and reads nothing: not stdin, where the hook payload carries the plan, not the store, not a plan file. It writes nothing, prints no estimate and always exits 0, even with stdin or stdout closed.
+
+stdout: one JSON object, on one line:
+
+```json
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "<the note below>"}}
+```
+
+It holds no `permissionDecision`, so the approval goes on as it would without the hook; the note only reaches the model's context. The note, whole:
+
+```text
+agentpace: a plan is up for approval. If the plan or this conversation states or asks how long the work will take, do not answer in days, weeks or months of human-team time. Break the plan into agent tasks, run agentpace estimate on them (the agentpace skill and /pace-estimate give the steps), and show the measured P50, P80 and P90 for the plan total on the session clock, with the human part on its own line. If no timeline was stated or asked for, ignore this note. Record nothing unless the user asks.
+```
+
+It prints no number because a plan's task kinds are known only once it is split into tasks, which the model does; the measured line is the one `estimate` then prints. stderr: nothing.
 
 ## runs
 
