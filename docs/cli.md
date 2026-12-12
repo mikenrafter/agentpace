@@ -231,7 +231,7 @@ Rows: completed runs from <week> to <week>. Latest week by model in this plan: <
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
 
-**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, nothing prints.
+**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, and you have at least one completed run in a cell the plan names, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, or none of yours is a completed run in a cell the plan names, nothing prints, and `--json` holds no `own_runs` key.
 
 ```text
 Your own runs beside the seed's, by cell (medians of completed runs; the range above pools both and is not adjusted by this):
@@ -239,7 +239,7 @@ Your own runs beside the seed's, by cell (medians of completed runs; the range a
   <cell>: yours n=<runs>, too few to show (need 30), seed <median> (n=<runs>)
 ```
 
-One line per distinct cell the plan names, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, `n=0` included. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+One line per distinct cell the plan names in which you have at least one completed run, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, the seed's `n=0` included. A cell where your side counts 0 prints no line. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
 
 ### Tokens
 

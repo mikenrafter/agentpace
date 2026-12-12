@@ -58,16 +58,17 @@ def _side(rows: Sequence[Row], levels: tuple[str, ...]) -> Side:
 def beside(
     tasks: Sequence[Task], rows: Sequence[Row], seed_keys: Collection[Key]
 ) -> tuple[Cell, ...]:
-    """One entry per distinct cell the plan names, in plan order, from the pooled rows the fit
-    read. A row whose run key (`schema.dedupe_key`, the key `share` and the pooling use) is in the
-    seed is on the seed's side, with the labels the pool gives it; any other row is yours. So the
-    two sides of a cell add up to the rows the pool holds in it. Empty when no row is yours."""
+    """One entry per distinct cell the plan names in which you have at least one completed run,
+    in plan order, from the pooled rows the fit read. A row whose run key (`schema.dedupe_key`, the
+    key `share` and the pooling use) is in the seed is on the seed's side, with the labels the pool
+    gives it; any other row is yours. So the two sides of a cell add up to the rows the pool holds
+    in it. Empty when no cell the plan names holds a completed run of yours."""
     yours = [row for row in rows if schema.dedupe_key(row) not in seed_keys]
     if not yours:
         return ()
     seed = [row for row in rows if schema.dedupe_key(row) in seed_keys]
-    cells = dict.fromkeys(_levels(task) for task in tasks)
-    return tuple(
+    cells = (
         Cell(cell=" x ".join(levels), yours=_side(yours, levels), seed=_side(seed, levels))
-        for levels in cells
+        for levels in dict.fromkeys(_levels(task) for task in tasks)
     )
+    return tuple(cell for cell in cells if cell.yours.n >= 1)
