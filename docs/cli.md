@@ -402,11 +402,11 @@ From each task it reads `id`, `dependencies` and `status`, and counts `subtasks`
 - Each task becomes `{"id": ..., "kind": ...}`, in file order, with `depends_on` when it keeps a link. An integer id or link is written as its string form, so `1` and `"1"` are the same task. A missing or `null` `dependencies` reads as no link.
 - Tasks whose `status` is `done` or `cancelled` are left out, and so is every link to them. Every other status, `pending`, `in-progress`, `review` and `deferred` among them, stays in the plan.
 - A task's subtasks are not read: each task is one agent task in the plan.
-- A link to an id that is no top-level task in the list, such as a subtask's `1.2` or a deleted task, is refused, by count: dropping it would shorten the critical path unseen, and keeping it would give a plan `estimate` refuses.
+- A link from a task kept in the plan to an id that is no top-level task in the list, such as a subtask's `1.2` or a deleted task, is refused, by count: dropping it would shorten the critical path unseen, and keeping it would give a plan `estimate` refuses. A task left out never enters the plan, so its own links are not checked.
 
 stderr: one line, `left out N tasks marked done or cancelled; M subtask lists were not read`, where M counts the tasks kept in the plan that hold a non-empty `subtasks` list. A count of one reads `1 task` and `1 subtask list was not read`.
 
-Refused with exit 2, in one line that names a task by its position (`task #2: ...`) and a problem by a count, never by the file's text: a file that is not a JSON object, a tag that is missing or holds no `tasks` list, a task with no integer or string id, `dependencies` that are not a list of ids, a `status` that is not a string, a repeated id, an unknown link, a cycle, and a list whose every task is done or cancelled. The plan printed passes the checks `estimate` makes.
+Refused with exit 2, in one line that names a task by its position (`task #2: ...`) and a problem by a count, never by the file's text, and never echoing `--tag`: a file that is not valid JSON, nested too deeply to read, or not a JSON object; a tag that is missing (`no tag by that name in the file`) or holds no `tasks` list; an empty task list (`the task list is empty: no task to estimate`); a task with no integer or string id; `dependencies` that are not a list of ids; a `status` that is not a string; a repeated id; an unknown link from a task kept; a cycle; and a list whose every task is done or cancelled. The plan printed passes the checks `estimate` makes.
 
 ## score
 
