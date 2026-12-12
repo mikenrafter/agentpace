@@ -71,11 +71,12 @@ def _task_list(document: Any, tag: str) -> list[Any]:
             )
         tasks: list[Any] = document["tasks"]
         return tasks
-    held = document.get(tag)
+    # The tag is never echoed: it is free text, and a refusal is one line.
+    if tag not in document:
+        raise ValueError("no tag by that name in the file")
+    held = document[tag]
     if not isinstance(held, dict) or not isinstance(held.get("tasks"), list):
-        raise ValueError(
-            f"the file holds no tag named {tag} with a tasks list; name one with --tag"
-        )
+        raise ValueError("that tag holds no tasks list")
     tagged: list[Any] = held["tasks"]
     return tagged
 
@@ -90,14 +91,17 @@ def task_master(
 ) -> Conversion:
     """An agentpace plan from a parsed tasks.json, tasks in file order.
 
-    A link to a task left out is dropped with it. A link to an id that is no top-level task in
-    the list, such as a subtask's dotted id or a deleted task, is refused: dropping it would
-    shorten the critical path unseen, and keeping it would make a plan `estimate` refuses."""
+    A link to a task left out is dropped with it. A link from a task kept to an id that is no
+    top-level task in the list, such as a subtask's dotted id or a deleted task, is refused:
+    dropping it would shorten the critical path unseen, and keeping it would make a plan
+    `estimate` refuses. A task left out never enters the plan, so its links are not checked."""
     if kind not in schema.enum("task_kind"):
         raise ValueError(f"--kind must be one of {schema.enum('task_kind')}")
     if agent_cap is not None and agent_cap < 1:
         raise ValueError("--agent-cap must be at least 1")
     items = _task_list(document, tag)
+    if not items:
+        raise ValueError("the task list is empty: no task to estimate")
     read: list[tuple[str, list[str], bool, bool]] = []
     for position, item in enumerate(items):
         where = f"task #{position + 1}"
@@ -127,7 +131,9 @@ def task_master(
         raise ValueError(f"--kind-map names {render.count(len(unknown_ids), 'id')} with no task")
     left_out = {task_id for task_id, _, finished, _ in read if finished}
     known = set(ids)
-    unknown = sum(link not in known for _, links, _, _ in read for link in links)
+    unknown = sum(
+        link not in known for _, links, finished, _ in read if not finished for link in links
+    )
     if unknown:
         raise ValueError(
             f"{render.count(unknown, 'dependency link')} {'names' if unknown == 1 else 'name'} "

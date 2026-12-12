@@ -513,7 +513,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
         document = json.loads(source.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         raise ValueError("the file is not UTF-8 text") from None
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):  # RecursionError: nested past Python's limit
         raise ValueError("the file is not valid JSON") from None
     result = convert.task_master(document, args.kind, kinds, args.model, args.agent_cap, args.tag)
     print(json.dumps(result.plan, indent=2))
