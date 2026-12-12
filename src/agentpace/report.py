@@ -594,6 +594,108 @@ def _calibration_section(
     return lines
 
 
+def _token_rows(results: dict[str, Any], weighting: str, digits: int) -> list[str]:
+    lines = [
+        "| Method | P50 cov. | P80 cov. | P90 cov. | P90/P50 | Pinball, tokens |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for name, scores in results.items():
+        m = scores[weighting]
+        lines.append(
+            f"| {name} | {m['coverage50']:.{digits}f}% | {m['coverage80']:.{digits}f}% | "
+            f"{m['coverage90']:.{digits}f}% | {m['width']:.1f}x | {m['pinball']:,.0f} |"
+        )
+    return lines
+
+
+def _token_intervals(part: dict[str, Any], weighting: str, digits: int, lead: str) -> str:
+    m = part["results"]["agentpace"][weighting]
+    found = part["intervals"]
+    low, high = found["pinball"]
+    gap_low, gap_high = found["rival_minus_ours"]["global-median"]
+    return (
+        f"{lead}, with 95% session-bootstrap intervals: P50 coverage "
+        f"{ci(m['coverage50'], found['coverage50'], digits, '%')}, P80 coverage "
+        f"{ci(m['coverage80'], found['coverage80'], digits, '%')}, P90 coverage "
+        f"{ci(m['coverage90'], found['coverage90'], digits, '%')}, pinball "
+        f"{m['pinball']:,.0f} (CI {low:,.0f} to {high:,.0f}). Global-median pinball minus "
+        f"agentpace: {gap_low:+,.0f} to {gap_high:+,.0f}. An interval wholly above zero means the "
+        "global median is worse at the 95% level."
+    )
+
+
+def _token_period(title: str, found: dict[str, Any]) -> list[str]:
+    if found["status"] != "ok":
+        return [f"{title} {found['status'][0].upper()}{found['status'][1:]}.", ""]
+    runs = found["runs"]
+    lines = [
+        f"{title} Each held-out run, {runs['rows']:,} of them in {runs['sessions']} sessions, as "
+        "a plan of one task. Each session counts equally:",
+        "",
+        *_token_rows(runs["results"], "session", 1),
+        "",
+        "Each run counts equally:",
+        "",
+        *_token_rows(runs["results"], "row", 1),
+        "",
+        _token_intervals(runs, "session", 1, "`agentpace` per run, each session counting equally"),
+        "",
+    ]
+    sessions = found["sessions"]
+    if not sessions["sessions"]:
+        return [*lines, "Whole sessions: none held out with 5 or more scored runs.", ""]
+    return [
+        *lines,
+        f"Whole sessions, {sessions['sessions']} of them, each one forecast:",
+        "",
+        *_token_rows(sessions["results"], "row", 0),
+        "",
+        _token_intervals(sessions, "row", 0, "`agentpace` per whole session"),
+        "",
+    ]
+
+
+def _tokens_section(found: dict[str, Any], locked: dict[str, Any]) -> list[str]:
+    forward = found["forward_weeks"]
+    later = (
+        "there are none in these rows yet"
+        if not forward
+        else f"{'week' if len(forward) == 1 else 'weeks'} {', '.join(forward)} in these rows"
+    )
+    scope = "" if found["harness"] == "all" else f" `{found['harness']}` runs and"
+    lines = [
+        "## Tokens",
+        "",
+        "A second target: the tokens a run recorded, forecast from the same pre-run fields as its "
+        "duration. The definition was fixed before any token forecast was scored, with no tuning "
+        f"and no choice among candidates: the shipped `{found['method']}` fit, unchanged, on the "
+        "log of the tokens of completed runs. A plan's tokens are the sum over its tasks in each "
+        "simulation, with the shared session effect and cell shift, so there is no critical path "
+        "and no agent cap. Tokens are the `tokens` field as each harness's reader recorded it, "
+        "not a cost. A run that did not complete, or recorded no token count, is left out of "
+        "training and of scoring.",
+        "",
+        f"The weeks up to {found['public_last_week']} were public when this definition was "
+        "fixed, so on them this is not a forward test. Later weeks are its forward test: "
+        f"{later}.",
+        "",
+        "The folds are the durations': the time split's weeks and the locked holdout, scoring"
+        f"{scope} sessions as above, with rows of every harness training. A held-out session with "
+        "at least 5 scored runs is also a plan of those runs, its actual being their sum. The "
+        "global median is the training median per run, times the runs for a session. Coverage is "
+        "how often the actual landed at or under the forecast, P90/P50 is the median width, and "
+        "pinball is in tokens, summed over 0.5, 0.8 and 0.9. These numbers choose nothing, and "
+        'they are not counted under "Where agentpace loses".',
+        "",
+    ]
+    time = found["time"]
+    lines += _token_period(f"Selection folds, weeks {', '.join(time['folds'])}.", time)
+    if locked["status"] != "ok":
+        return [*lines, f"Locked holdout: {locked['status']}.", ""]
+    held = found["locked"]
+    return [*lines, *_token_period(f"Locked holdout, weeks {', '.join(held['folds'])}.", held)]
+
+
 def _loss_section(losses: Sequence[dict[str, Any]], winner: str) -> list[str]:
     lines = [
         "## Where agentpace loses",
@@ -697,6 +799,7 @@ def markdown(report: dict[str, Any]) -> str:
     lines += _calibration_section(
         stored["splits"]["time"], stored["locked"], stored["calibration"], winner
     )
+    lines += _tokens_section(stored["tokens"], stored["locked"])
     lines += _loss_section(report["losses"], winner)
     baselines = (
         "## Baselines",
