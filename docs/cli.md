@@ -231,7 +231,7 @@ Rows: completed runs from <week> to <week>. Latest week by model in this plan: <
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
 
-**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, nothing prints.
+**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, and you have at least one completed run in a cell the plan names, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, or none of yours is a completed run in a cell the plan names, nothing prints, and `--json` holds no `own_runs` key.
 
 ```text
 Your own runs beside the seed's, by cell (medians of completed runs; the range above pools both and is not adjusted by this):
@@ -239,7 +239,7 @@ Your own runs beside the seed's, by cell (medians of completed runs; the range a
   <cell>: yours n=<runs>, too few to show (need 30), seed <median> (n=<runs>)
 ```
 
-One line per distinct cell the plan names, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, `n=0` included. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+One line per distinct cell the plan names in which you have at least one completed run, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, the seed's `n=0` included. A cell where your side counts 0 prints no line. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
 
 ### Tokens
 
@@ -247,7 +247,7 @@ With `--tokens`, two more lines print after the plan's output, past the warnings
 
 ```text
 Tokens for the plan: P50 <tokens>, P80 <tokens>, P90 <tokens> (input plus output tokens as each harness's reader counted them; the readers differ on cached input, so counts from different harnesses do not compare)
-From the same cells as the durations above, on <N> completed runs from <week> to <week>. Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the published backtest report, under Tokens, before planning on the P80.
+From the same cells as the durations above, on <N> completed runs from <week> to <week>. Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the published backtest report, under Tokens, before planning on any of the three.
 ```
 
 The range is the definition fixed before any token forecast was scored: the `shrunk` fit, unchanged, on the log of the tokens of completed runs that recorded a token count, with the plan's tokens summed over its tasks in each simulation, the shared session effect and cell shift included. It draws on a random stream of its own, so the durations print the same with or without `--tokens`, and the same plan, data and seed print the same token lines. Counts print to two significant figures, rounded half up, with `k` for thousands, `M` for millions and `B` for billions and beyond: `950`, `9.5k`, `95k`, `950k`, `1.2M`, `2.5B`. The unit follows the rounded count, so 999,500 prints `1.0M`. The second line counts the completed runs with a token count that the token fit learned from, and gives their first and last week, not those of the durations. The range is scored in the [backtest report](backtest.md), under Tokens, which also says how each harness's reader counts tokens.
@@ -554,17 +554,17 @@ Give exactly one of:
 agentpace never picks the session: you name it, as for `score`. stdout:
 
 ```text
-Forecast 1a2b3c4d: P50 1.7 h, P80 4.0 h, P90 6.2 h
-Elapsed: 2.1 h (that session's span so far on its own clock: finished agent runs plus the gaps between them, each gap up to the idle cap)
+Forecast <id>: P50 <duration>, P80 <duration>, P90 <duration>
+Elapsed: <duration> (that session's span so far on its own clock: finished agent runs plus the gaps between them, each gap up to the idle cap)
 Elapsed is past: P50 yes, P80 no, P90 no
-Time remaining, given the time elapsed: P50 48 min, P80 2.6 h, P90 4.4 h (37% of the forecast's simulations ran longer than the time elapsed)
+Time remaining, given the time elapsed: P50 <duration>, P80 <duration>, P90 <duration> (<share> of the forecast's simulations ran longer than the time elapsed)
 This is the recorded forecast cut at the time elapsed, not a new forecast: nothing was fitted to this session, and this line has no backtest of its own. Runs still going are not in the time elapsed. Nothing was recorded.
 ```
 
-With `--elapsed`, the second line reads `(given by you)` and the sentence on runs still going is left out. A level past the forecast's 99th percentile prints `beyond the forecast's 99th percentile` for its value. When the time elapsed is itself past that point, the fourth line reads:
+The time remaining at a level can exceed the forecast's own figure at that level: when the forecast has a long tail, what remains at P80 after some time has passed without finishing can be more than the original P80. With `--elapsed`, the second line reads `(given by you)` and the sentence on runs still going is left out. A level past the forecast's 99th percentile prints `beyond the forecast's 99th percentile` for its value. When the time elapsed is itself past that point, the fourth line reads:
 
 ```text
-The time elapsed is past the forecast's 99th percentile (15.6 h), the last point it recorded, so the forecast says nothing about what remains.
+The time elapsed is past the forecast's 99th percentile (<duration>), the last point it recorded, so the forecast says nothing about what remains.
 ```
 
 It exits 2, with the ledger unchanged, for a forecast an older agentpace recorded, which holds no `totals`: `that forecast holds no simulated totals to cut (an older agentpace recorded it); record the plan again with --revises`. Such a forecast still scores as before. It also exits 2 for a plan of one task: `a plan of one task is one agent run, compared with its task row; the time remaining is given for plan totals only`. stderr, with `--session`: the same idle-cap note as `score --session`, when your store's cap was never recorded or is not the default.

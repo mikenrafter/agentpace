@@ -141,8 +141,6 @@ class WhenItShows(Scratch):
             render.OWN_RUNS,
             f"  feature x normal x claude-opus-5-5: yours {render.duration(feature)} (n=41), "
             f"seed {render.duration(seed_feature)} (n={seed_n})",
-            "  bugfix x normal x claude-opus-5-5: yours n=0, too few to show (need 30), "
-            "seed n=5, too few to show (need 30)",
             "  review x low x claude-opus-5-5: yours n=12, too few to show (need 30), "
             f"seed {render.duration(statistics.median(seed_review))} (n={len(seed_review)})",
             "",
@@ -151,14 +149,20 @@ class WhenItShows(Scratch):
         lines = out.splitlines()
         start = lines.index(render.OWN_RUNS) - 1
         self.assertEqual(lines[start : start + len(expected)], expected)
+        # The plan's bugfix cell holds no run of yours, so it has no line (R4 as amended in A12).
+        self.assertNotIn("  bugfix x normal x claude-opus-5-5: yours", out)
 
     def test_the_floor_is_30_on_each_side(self):
         self.store(mine(29))
         self.assertIn("yours n=29, too few to show (need 30)", self.estimate())
-        self.store(mine(30))
+        self.store(mine(30) + mine(1, kind="bugfix", tag="g"))
         median = render.duration(statistics.median(completed(mine(30), "feature", "normal")))
         self.assertIn(f"yours {median} (n=30)", self.estimate())
-        self.assertIn("seed n=5, too few to show (need 30)", self.estimate())
+        self.assertIn(
+            "  bugfix x normal x claude-opus-5-5: yours n=1, too few to show (need 30), "
+            "seed n=5, too few to show (need 30)",
+            self.estimate(),
+        )
 
     def test_only_completed_runs_with_a_duration_count(self):
         rows = mine(30)
@@ -229,7 +233,7 @@ class WhenItShows(Scratch):
         relabeled = [dict(r) for r in self.seed if r["task_kind"] == "feature"][:5]
         for r in relabeled:
             r["task_kind"] = "bugfix"
-        self.store(relabeled + mine(3))
+        self.store(relabeled + mine(3) + mine(1, kind="bugfix", tag="g"))
         out = self.estimate()
         # A task row ends `<criticality>%  <cell> (n=<n>)`; a block line is `  <cell>: yours ...`.
         table = dict((cell, int(n)) for cell, n in re.findall(r"(?m)%  (\S.*?) \(n=(\d+)\)$", out))
@@ -240,7 +244,7 @@ class WhenItShows(Scratch):
         feature = "feature x normal x claude-opus-5-5"
         bugfix = "bugfix x normal x claude-opus-5-5"
         self.assertEqual(block[feature][0], 3)
-        self.assertEqual(block[bugfix], [0, 10])
+        self.assertEqual(block[bugfix], [1, 10])
         for cell in (feature, bugfix):
             with self.subTest(cell=cell):
                 self.assertEqual(sum(block[cell]), table[cell])
@@ -251,7 +255,9 @@ class WhenItShows(Scratch):
         self.assertIn("  feature x normal: yours n=4,", self.run_cli("estimate", plan, *DRAWS))
 
     def test_each_distinct_cell_once_in_plan_order(self):
-        self.store(mine(1))
+        self.store(
+            mine(1, kind="review", risk="low", tag="r") + mine(1, kind="bugfix", tag="g") + mine(1)
+        )
         cells = [
             line
             for line in self.estimate().splitlines()
@@ -303,6 +309,31 @@ class WhenItDoesNot(Scratch):
         self.assertNotIn(
             "own_runs", json.loads(self.run_cli("estimate", "--example", *DRAWS, "--json"))
         )
+
+    def test_not_when_no_cell_the_plan_names_holds_a_run_of_yours(self):
+        # Your runs on another model, or ones that did not complete in the plan's cells, leave
+        # no line, so there is no block and no key (R4 as amended in A12).
+        rows = mine(40, model="claude-sonnet-5-5") + mine(3, tag="f")
+        for r in rows[-3:]:
+            r["outcome"] = "failed"
+        self.store(rows)
+        self.assertNotIn(render.OWN_RUNS, self.estimate())
+        self.assertNotIn("own_runs", json.loads(self.estimate("--json")))
+        other = self.write_plan("other.json", OTHER_PLAN)
+        self.assertNotIn(render.OWN_RUNS, self.run_cli("compare", self.plan, other, *DRAWS))
+        sides = json.loads(self.run_cli("compare", self.plan, other, *DRAWS, "--json"))
+        self.assertNotIn("own_runs", sides["a"])
+        self.assertNotIn("own_runs", sides["b"])
+
+    def test_a_cell_with_no_run_of_yours_has_no_entry(self):
+        keys = {schema.dedupe_key(r) for r in self.seed}
+        tasks = [
+            est.Task(id="a", kind="feature", model="claude-opus-5-5"),
+            est.Task(id="b", kind="bugfix", model="claude-opus-5-5"),
+        ]
+        (cell,) = own.beside(tasks, [*self.seed, *mine(2)], keys)
+        self.assertEqual(cell.cell, "feature x normal x claude-opus-5-5")
+        self.assertEqual(own.beside(tasks[1:], [*self.seed, *mine(2)], keys), ())
 
     def test_yours_is_decided_by_the_run_key(self):
         keys = {schema.dedupe_key(r) for r in self.seed}
@@ -361,14 +392,15 @@ class NothingElseMoves(Scratch):
                 },
             },
         )
-        self.assertEqual(cells[2]["yours"], {"n": 12, "median_s": None})
+        self.assertEqual([cell["cell"] for cell in cells][1:], ["review x low x claude-opus-5-5"])
+        self.assertEqual(cells[1]["yours"], {"n": 12, "median_s": None})
 
     def test_compare_shows_it_on_both_sides(self):
         shown, hidden = self.both("compare", self.plan, self.other, *DRAWS)
         side_a, side_b = shown.split("Plan B, the second file:\n")
         self.assertIn("  feature x normal x claude-opus-5-5: yours", side_a)
         self.assertIn("  review x low x claude-opus-5-5: yours n=12", side_b)
-        self.assertIn("  docs x normal x claude-opus-5-5: yours n=0", side_b)
+        self.assertNotIn("  docs x normal x claude-opus-5-5: yours", side_b)
         self.assertNotIn("feature x normal x claude-opus-5-5: yours", side_b)
         self.assertEqual(shown.count(render.OWN_RUNS), 2)
         self.assertEqual(without_block(shown), hidden)
