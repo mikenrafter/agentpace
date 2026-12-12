@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import errno
+import io
 import json
 import os
 import sys
@@ -124,6 +125,27 @@ EXPERIMENTAL_NOTE = (
     "real sessions. Check the rows before sharing them, and report problems at "
     "https://github.com/mohamedzhioua/agentpace/issues"
 )
+
+
+def cmd_plan_hint(args: argparse.Namespace) -> int:
+    """Run from a PreToolUse hook on ExitPlanMode. It must never block or fail the approval.
+
+    So it reads nothing, stdin included: the hook's payload holds the plan, and a plan is
+    content. It prints one JSON object and always exits 0; with no stdout to write to, it gives
+    up quietly. It prints no number, because a plan's task kinds are known only once the model
+    has split it into tasks.
+    """
+    out = sys.stdout
+    try:
+        out.write(render.plan_hint_json() + "\n")
+        out.flush()
+    except Exception as error:  # stdout closed, missing or gone; the hook must still exit 0
+        if isinstance(error, OSError):
+            # Pending bytes would fail again at exit. Send them nowhere, as `main` does.
+            with suppress(Exception):
+                os.dup2(os.open(os.devnull, os.O_WRONLY), out.fileno())
+        sys.stdout = io.StringIO()  # `main` flushes stdout after every command
+    return 0
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
@@ -798,6 +820,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="read a Claude Code SubagentStop payload on stdin and ingest that session quietly",
     )
     ingest_cmd.set_defaults(handler=cmd_ingest)
+
+    plan_hint_cmd = commands.add_parser(
+        "plan-hint",
+        help="print a Claude Code PreToolUse hook note for plan approval; reads nothing",
+    )
+    plan_hint_cmd.set_defaults(handler=cmd_plan_hint)
 
     runs_cmd = commands.add_parser("runs", help="list recent local runs and their references")
     runs_cmd.add_argument("--last", type=int, default=20, help="how many (default: %(default)s)")

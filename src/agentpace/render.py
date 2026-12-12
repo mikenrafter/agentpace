@@ -164,6 +164,23 @@ def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
     return json.dumps(data, indent=2)
 
 
+PLAN_HINT = (
+    "agentpace: a plan is up for approval. If the plan or this conversation states or asks how "
+    "long the work will take, do not answer in days, weeks or months of human-team time. Break "
+    "the plan into agent tasks, run agentpace estimate on them (the agentpace skill and "
+    "/pace-estimate give the steps), and show the measured P50, P80 and P90 for the plan total "
+    "on the session clock, with the human part on its own line. If no timeline was stated or "
+    "asked for, ignore this note. Record nothing unless the user asks."
+)
+
+
+def plan_hint_json() -> str:
+    """What `plan-hint` prints: a Claude Code PreToolUse hook output that adds PLAN_HINT to the
+    model's context. It carries no permissionDecision, so the approval goes on as it would."""
+    output = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": PLAN_HINT}}
+    return json.dumps(output)
+
+
 SCENARIO_NOTE = (
     "The table is a scenario difference between two plans on the same data, not a proven saving, "
     "a linear speedup or a calendar deadline."
