@@ -34,6 +34,7 @@ Critical path: schema -> ui -> review (longest in 47% of simulations)
 Effective parallelism at cap 3: 0.93 (from 46 sessions). Throughput set the total in 73% of simulations.
 Method: shrunk. 5028 runs, 65 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 26 of 4826 (0.5%; 5 failed, 21 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.
 
 Warnings:
   - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
@@ -65,6 +66,7 @@ To estimate your own, write a plan like it and run `agentpace estimate plan.json
 - **The human part** (review, testing, decisions, waiting between agent turns) is not measured, and no allowance for it is added. It stays on its own line, and agentpace never derives it from agent time.
 - **`cell (n)`** is the group of recorded runs a task falls in, by kind, risk and model, and how many runs it holds. **`critical`** is the share of simulations in which the task was on the longest chain of dependent tasks.
 - **Effective parallelism** is work divided by elapsed time, learned from recorded sessions at the plan's agent cap. It can be below 1, because a session's clock includes the time between runs.
+- **`Rows:`** gives the weeks of the completed runs the range was learned from, and the latest week with a completed run of each model the plan names, so you can see how old the data behind a model is.
 - **Warnings** are part of the answer. When a task's cell has no or few recorded runs, one says so, what the range could not use (the kind, the risk level or the model) and where it leaned instead.
 
 ### In your agent
@@ -151,6 +153,7 @@ Critical path: schema -> importer -> tests -> review (longest in 42% of simulati
 Effective parallelism at cap 3: 0.93 (from 46 sessions). Throughput set the total in 74% of simulations.
 Method: shrunk. 5028 runs, 65 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 26 of 4826 (0.5%; 5 failed, 21 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.
 
 Warnings:
   - cell tests x normal x claude-opus-5-5: n=3, effective n=3.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.

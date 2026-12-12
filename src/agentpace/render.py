@@ -100,6 +100,21 @@ def outcomes_text(plan: PlanRange) -> str | None:
     return line
 
 
+def rows_text(plan: PlanRange) -> str | None:
+    """The weeks of the completed runs the fit used, and the latest week of each model the plan
+    names. Weeks, never an age, so the line does not change with the calendar. None when the plan
+    carries no weeks."""
+    if plan.rows_first_week is None or plan.rows_last_week is None:
+        return None
+    line = f"Rows: completed runs from {plan.rows_first_week} to {plan.rows_last_week}."
+    if plan.model_last_week:
+        latest = ", ".join(
+            f"{name} {week or 'none'}" for name, week in plan.model_last_week.items()
+        )
+        line += f" Latest week by model in this plan: {latest}."
+    return line
+
+
 def plan_text(plan: PlanRange, quoted: str | None = None, idle_cap: str | None = None) -> str:
     """The text form. `idle_cap` is the finished `Idle cap:` line, under the quote when there is
     one and directly above the clock note."""
@@ -143,6 +158,9 @@ def plan_text(plan: PlanRange, quoted: str | None = None, idle_cap: str | None =
     outcomes = outcomes_text(plan)
     if outcomes is not None:
         lines.append(outcomes)
+    weeks = rows_text(plan)
+    if weeks is not None:
+        lines.append(weeks)
     if plan.size_used:
         lines.append("Size used: oracle track, stored size is measured after a run.")
     if plan.warnings:

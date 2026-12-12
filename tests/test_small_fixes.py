@@ -1,11 +1,18 @@
 """A plan's model read as its family (R1), the rows' weeks beside every range (R2), and the README's
 bound for the one-in-ten mark (R3). Synthetic rows only; nothing here came from a real run."""
 
+import contextlib
 import dataclasses
+import io
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
-from agentpace import estimate
-from tests.synthetic import dataset
+from agentpace import cli, estimate, render, schema
+from tests.synthetic import dataset, row
 
 FAMILY = "claude-opus-5-5"
 FAMILY_NOTE = (
@@ -93,6 +100,105 @@ class ModelFamily(unittest.TestCase):
     def test_the_warning_never_quotes_the_written_id(self):
         _, plan = self.plan(plan_document("acme-proxy/claude-opus-5-5-20261001"))
         self.assertFalse(any("acme" in note for note in plan.warnings))
+
+
+class RowsLine(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        rows = dataset(sessions=30)
+        # Not completed, so not in the weeks: the line counts the runs the fit used.
+        rows.append(row(outcome="failed", week="2026-W20", batch="f" * 12))
+        rows.append(row(model="gpt-6-sol", week="2026-W02", batch="e" * 12))
+        cls.rows = rows
+        cls.model = estimate.fit(rows)
+
+    def plan(self, document):
+        tasks, cap = estimate.tasks_from_json(document)
+        return estimate.estimate(self.model, tasks, cap, draws=500)
+
+    def test_the_weeks_and_the_latest_week_by_model(self):
+        document = plan_document(FAMILY)
+        document["tasks"][1]["model"] = "gpt-6-sol"
+        document["tasks"].append({"id": "c", "kind": "docs", "model": "gpt-6.2-astra"})
+        self.assertEqual(
+            render.rows_text(self.plan(document)),
+            "Rows: completed runs from 2026-W01 to 2026-W06. Latest week by model in this plan: "
+            "claude-opus-5-5 2026-W06, gpt-6-sol 2026-W02, gpt-6.2-astra none.",
+        )
+
+    def test_a_plan_naming_no_model_drops_the_second_sentence(self):
+        plan = self.plan(plan_document(None))
+        self.assertEqual(plan.model_last_week, {})
+        self.assertEqual(render.rows_text(plan), "Rows: completed runs from 2026-W01 to 2026-W06.")
+
+    def test_the_line_sits_after_the_method_and_outcomes_lines(self):
+        plan = self.plan(plan_document(FAMILY))
+        lines = render.plan_text(plan).splitlines()
+        method = next(i for i, line in enumerate(lines) if line.startswith("Method: "))
+        self.assertEqual(lines[method + 1], render.outcomes_text(plan))
+        self.assertEqual(lines[method + 2], render.rows_text(plan))
+        self.assertEqual(sum(line.startswith("Rows: ") for line in lines), 1)
+
+    def test_the_json_keys(self):
+        shown = json.loads(render.plan_json(self.plan(plan_document("gpt-6.2-astra"))))
+        self.assertEqual(shown["rows_first_week"], "2026-W01")
+        self.assertEqual(shown["rows_last_week"], "2026-W06")
+        self.assertEqual(shown["model_last_week"], {"gpt-6.2-astra": None})
+
+    def test_a_plan_built_without_weeks_prints_no_line(self):
+        plan = dataclasses.replace(self.plan(plan_document(FAMILY)), rows_first_week=None)
+        self.assertIsNone(render.rows_text(plan))
+        self.assertNotIn("Rows: ", render.plan_text(plan))
+
+    def test_weeks_are_bookkeeping_only(self):
+        moved = [{**r, "week": "2026-W30"} for r in self.rows]
+        before = self.plan(plan_document(FAMILY))
+        tasks, cap = estimate.tasks_from_json(plan_document(FAMILY))
+        after = estimate.estimate(estimate.fit(moved), tasks, cap, draws=500)
+        blank = {"rows_first_week": None, "rows_last_week": None, "model_last_week": {}}
+        self.assertEqual(dataclasses.replace(before, **blank), dataclasses.replace(after, **blank))
+        self.assertEqual(
+            render.rows_text(after).split(".")[0], "Rows: completed runs from 2026-W30 to 2026-W30"
+        )
+
+
+class RowsLineCommand(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": str(self.root / "home")})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.data = self.root / "runs" / "runs.jsonl"
+        schema.write_rows(self.data, dataset(sessions=20))
+        self.plan_a = self.root / "a.json"
+        self.plan_a.write_text(json.dumps(plan_document("claude-opus-5.5")), encoding="utf-8")
+        self.plan_b = self.root / "b.json"
+        self.plan_b.write_text(json.dumps(plan_document(None, agent_cap=3)), encoding="utf-8")
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(args))
+        self.assertEqual(code, 0, err.getvalue())
+        return out.getvalue()
+
+    def test_compare_sides_equal_estimate(self):
+        common = ("--data", str(self.data), "--draws", "300")
+        first = self.run_cli("estimate", str(self.plan_a), *common)
+        second = self.run_cli("estimate", str(self.plan_b), *common)
+        both = self.run_cli("compare", str(self.plan_a), str(self.plan_b), *common)
+        self.assertIn(
+            f"Plan A, the first file:\n{first.rstrip()}\n\nPlan B, the second file:", both
+        )
+        self.assertIn(f"Plan B, the second file:\n{second.rstrip()}\n\n", both)
+        self.assertIn(
+            "Rows: completed runs from 2026-W01 to 2026-W06. Latest week by model in this plan: "
+            "claude-opus-5-5 2026-W06.",
+            first,
+        )
+        self.assertIn("Rows: completed runs from 2026-W01 to 2026-W06.\n", second)
 
 
 if __name__ == "__main__":

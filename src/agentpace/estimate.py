@@ -241,6 +241,11 @@ class Model:
     rows_used: int
     rows_excluded: int
     outcomes: OutcomeSummary
+    # Bookkeeping for the `Rows:` line: ISO weeks of the completed runs the fit used, overall and
+    # latest by model. Nothing here is read to compute a range.
+    first_week: str
+    last_week: str
+    model_last_week: dict[str, str]
 
     def locate(self, query: Mapping[str, str | None]) -> Located:
         """Walk down the hierarchy as far as the query and the data allow."""
@@ -458,6 +463,11 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
             nodes[key[:level]].pairs.append((value, weight))
     for node in (root, *nodes.values()):
         node.pool = Pool.build(node.pairs)
+    weeks = [row["week"] for row in usable]
+    latest: dict[str, str] = {}
+    for row in usable:
+        if row["model"] not in latest or row["week"] > latest[row["model"]]:
+            latest[row["model"]] = row["week"]
     return Model(
         method=chosen,
         path=path[:depth],
@@ -469,6 +479,9 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
         rows_used=len(usable),
         rows_excluded=len(rows) - len(usable),
         outcomes=outcomes,
+        first_week=min(weeks),
+        last_week=max(weeks),
+        model_last_week=latest,
     )
 
 
@@ -539,6 +552,12 @@ class PlanRange:
     draws: int
     seed: int
     warnings: tuple[str, ...]
+    # Weeks of the completed runs the fit used, and the latest week of each model the plan names
+    # (None for a model with no completed run). Weeks, never an age, so the text does not change
+    # with the calendar.
+    rows_first_week: str | None = None
+    rows_last_week: str | None = None
+    model_last_week: dict[str, str | None] = field(default_factory=dict)
     human: HumanPart = HumanPart()
     outcomes: OutcomeSummary = OutcomeSummary()
 
@@ -796,6 +815,13 @@ def simulate(
         warnings=tuple(notes),
         human=human or HumanPart(),
         outcomes=model.outcomes,
+        rows_first_week=model.first_week,
+        rows_last_week=model.last_week,
+        model_last_week={
+            name: model.model_last_week.get(name)
+            for name in dict.fromkeys(task.model for task in tasks)
+            if name is not None
+        },
     )
     return plan, totals
 
