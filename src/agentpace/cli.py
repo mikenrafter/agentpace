@@ -994,7 +994,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args, extra = parser.parse_known_args(argv)
+    # `plan-hint` runs from a hook, where exit 2 would block the tool call: it ignores extra
+    # arguments. Every other command refuses them as `parse_args` would, word for word.
+    if extra and args.handler is not cmd_plan_hint:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
     try:
         result: int = args.handler(args)
         sys.stdout.flush()

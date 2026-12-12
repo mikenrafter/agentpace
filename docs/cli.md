@@ -111,7 +111,7 @@ agentpace: runs.jsonl was filled with a 600 s idle cap, and this ingest asked fo
 agentpace plan-hint
 ```
 
-For a Claude Code `PreToolUse` hook matching `ExitPlanMode`, the tool call that puts a plan up for approval. It takes no option and reads nothing: not stdin, where the hook payload carries the plan, not the store, not a plan file. It writes nothing, prints no estimate and always exits 0, even with stdin or stdout closed.
+For a Claude Code `PreToolUse` hook matching `ExitPlanMode`, the tool call that puts a plan up for approval. It takes no option, ignores any argument given, and reads nothing: not stdin, where the hook payload carries the plan, not the store, not a plan file. It writes nothing, prints no estimate and always exits 0, even with stdin or stdout closed.
 
 stdout: one JSON object, on one line:
 
