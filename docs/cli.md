@@ -162,7 +162,7 @@ stdout: `labeled <ref>: <kind>, <risk> risk`.
 ## estimate
 
 ```text
-agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens]
+agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens] [--prs FILE [--agent-branch PREFIX]... [--agent-author LOGIN]...]
 ```
 
 Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) and for the plan (its span on the session clock).
@@ -185,6 +185,9 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
 | `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
 | `--tokens` | off | Also print a token range for the plan, after the plan's output; see [Tokens](#tokens) below. A second target: never a duration, a cost or a share of a usage window. |
+| `--prs FILE` | none | Your merged pull requests, from a file you exported with your own `gh`. Their waits print last, after the plan's output and after the token lines when `--tokens` is also given, in calendar time, and are never added to the range or recorded; see [Pull-request waits](#pull-request-waits---prs). |
+| `--agent-branch PREFIX` | none | With `--prs`, count a pull request whose branch name starts with `PREFIX` as agent-authored. Repeatable. |
+| `--agent-author LOGIN` | none | With `--prs`, count a pull request opened by the account `LOGIN` as agent-authored, compared without regard to case. Repeatable. |
 
 `--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
 
@@ -335,6 +338,45 @@ One JSON object. Every duration is in seconds, as a number.
 | `tokens_withheld_for` | list of strings | Present only when `--tokens` withheld the range to avoid mixing two ways of counting tokens, directly after `tokens`: the task ids the `not given` line names, in plan order. Absent when a range prints and when the rows hold too few runs with a token count. |
 
 The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
+
+### Pull-request waits: `--prs`
+
+agentpace runs no program and reaches no network for this. You export your merged pull requests with your own GitHub CLI, then pass the file:
+
+```text
+gh pr list --state merged --limit 500 --json createdAt,mergedAt,author,headRefName,reviews > prs.json
+agentpace estimate plan.json --prs prs.json
+```
+
+`--state merged` lists only merged pull requests, and `--limit` sets the most it fetches (`gh` fetches 30 by default). Add `--repo OWNER/REPO` to export another repository. A file written as UTF-16, as a redirect in Windows PowerShell 5.1 writes it, is read as it is.
+
+Five things are read from each pull request: `createdAt`, `mergedAt`, `author.login`, `headRefName`, and each review's `author.login` and `submittedAt`. Logins are compared and dropped, never printed, stored or put in `--json`. Every other field in the file, the title, body, URL and labels included, is never read into any output. Only merged pull requests count: an entry whose `mergedAt` is `null` is passed over.
+
+After the plan's own output, warnings included, and after the token lines when `--tokens` is also given, then a blank line:
+
+```text
+Your pull requests, from the file you exported: <n> merged between <date> and <date> (calendar time, not the session clock).
+  Pickup, opened to the first review by someone else: P50 <wait>, P80 <wait>, P90 <wait> (n = <n>; <n> merged with no such review)
+  Review, that first review to merge: P50 <wait>, P80 <wait>, P90 <wait> (n = <n>)
+  Opened to merge: P50 <wait>, P80 <wait>, P90 <wait> (n = <n>)
+Time as a draft counts in pickup: the export holds no ready-for-review time. These are waits on your own history, not effort, and a plan task is an agent run, not a pull request: nothing here is added to the total above, multiplied by the plan or taken from it.
+```
+
+The dates are the UTC days of the first and last merge. The three stages:
+
+- **Pickup**: from opening to the first submitted review by an account other than the pull request's author, at or before the merge. A review the author left on their own pull request, such as a reply in a review thread, is not pickup. A review submitted after the merge is not pickup either: the pull request then counts as merged with no such review. Every other account counts as someone else, bots included: agentpace does not guess which accounts are bots. To leave an account's reviews out, remove them from the file first. A review with no `submittedAt` (a pending one) or no login (a deleted account) is passed over.
+- **Review**: from that first review to the merge, for the same pull requests.
+- **Opened to merge**: from opening to merge, for every merged pull request.
+
+A stage prints its P50, P80 and P90 from 30 pull requests; with fewer, its line reads `not enough merged pull requests (n = <n>, need 30)`, and pickup's adds `; <n> merged with no such review`. Waits print as the rest of the output does: hours under 48 h, days beyond.
+
+With `--agent-branch` or `--agent-author`, the three stages print twice, under `Agent-authored, by the rule you gave:` and under `Other:`. A pull request is agent-authored when its branch name starts with a prefix you gave or its author is an account you gave. Nothing else marks one: no bot account and no commit trailer is read as an agent.
+
+`--json` gains one key, `prs`, only with the flag; it is the last key, after `tokens` and `tokens_withheld_for` when `--tokens` is also given: `merged`, `split` (whether a rule was given), then `all`, or `agent` and `other` with a rule. Each holds `merged`, `no_review`, and `pickup`, `review` and `opened_to_merge`, each with `n` and `p50`, `p80` and `p90` in seconds, `null` under 30. It holds counts and seconds only: no date, login or branch name.
+
+The waits are never added to, multiplied into or taken from the total, and the human part line stays as it is. `--record` stores nothing from the file. `compare`, `score` and `remaining` take no `--prs`.
+
+Refused with exit 2, before anything is printed or recorded, with one line that names where the file breaks the format and never quotes it: `--agent-branch` or `--agent-author` without `--prs`, or with an empty value; no file at the path; a file that is not valid JSON or not a JSON list; an entry that is not an object or lacks one of the five fields; a `createdAt` or `mergedAt` that is not a UTC time such as `2026-12-10T09:30:00Z`; a merge before the opening; `reviews` that are not a list. An entry is named by its place in the file, such as `agentpace: --prs: entry 3 of the file has no reviews; export it with gh pr list --state merged --json createdAt,mergedAt,author,headRefName,reviews`. A review entry that cannot be used is passed over rather than refused.
 
 ## compare
 

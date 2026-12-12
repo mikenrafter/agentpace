@@ -24,6 +24,7 @@ from agentpace import (
     ingest,
     own,
     paths,
+    prs,
     pseudonym,
     render,
     report,
@@ -411,6 +412,16 @@ def _token_part(
     )
 
 
+def _pull_requests(args: argparse.Namespace) -> prs.Latency | None:
+    """The user's own pull-request waits, from the file given with --prs; None without it. Read
+    before anything is printed, so a refusal leaves stdout and the ledger untouched."""
+    if args.prs is None:
+        if args.agent_branch or args.agent_author:
+            raise ValueError("--agent-branch and --agent-author need --prs")
+        return None
+    return prs.latency(Path(args.prs), args.agent_branch, args.agent_author)
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     # `--plan` would otherwise stand for `--plan-name` and store a file path as the name.
     if args.plan_flag is not None:
@@ -424,6 +435,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         raise ValueError("--plan-name and --revises need --record")
     plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
     revises = None if args.revises is None else _revised_forecast(args.revises)
+    pull_requests = _pull_requests(args)
     text = _plan_text(args)
     try:
         document = json.loads(text)
@@ -450,11 +462,15 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
     token_part = _token_part(rows, tasks, args) if args.tokens else None
     if args.json:
-        print(render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part))
+        output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
+        print(output if pull_requests is None else render.with_prs(output, pull_requests))
     else:
         print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
         if token_part is not None:
             print(render.tokens_text(token_part))
+        # The user's own waits, last, on lines of their own: never part of the total.
+        if pull_requests is not None:
+            print(f"\n{render.prs_text(pull_requests)}")
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -1009,6 +1025,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="also print a token range for the plan, after its output: a second target, never a "
         "duration, a cost or a share of a usage window",
+    )
+    estimate_cmd.add_argument(
+        "--prs",
+        metavar="FILE",
+        help="your merged pull requests, exported with your own `gh pr list --state merged --json "
+        "createdAt,mergedAt,author,headRefName,reviews`: their waits print on lines of their own, "
+        "in calendar time, never added to the range; nothing is recorded",
+    )
+    estimate_cmd.add_argument(
+        "--agent-branch",
+        metavar="PREFIX",
+        action="append",
+        default=[],
+        help="with --prs, count pull requests whose branch starts with PREFIX as agent-authored; "
+        "repeatable",
+    )
+    estimate_cmd.add_argument(
+        "--agent-author",
+        metavar="LOGIN",
+        action="append",
+        default=[],
+        help="with --prs, count pull requests opened by LOGIN as agent-authored; repeatable",
     )
     # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
     estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)
