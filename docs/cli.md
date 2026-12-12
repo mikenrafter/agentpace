@@ -197,7 +197,7 @@ Then a table of tasks with their P50, P80, P90, how often each was on the critic
 The next line gives the ISO weeks of the completed runs the estimate learned from, then, for each model the plan names, in plan order, the latest week holding a completed run of that model:
 
 ```text
-Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.
+Rows: completed runs from <week> to <week>. Latest week by model in this plan: <model> <week>, <model> <week>.
 ```
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
