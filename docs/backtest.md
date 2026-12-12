@@ -382,6 +382,90 @@ Each run counts equally:
 | rounds-oracle | 1.228 | 0.492 | 0.247 | 1.968 | -0.83 | 0.48 | 0.76 | 0.26 |
 | global-median | 0.672 | 0.952 | 1.045 | 2.668 | 0.00 | 0.00 | 0.00 | 0.00 |
 
+## Calibration across the range
+
+The tables above check coverage at three levels. Here the same forecasts are checked across their whole range. For `shrunk`, a run's PIT is the share of its forecast's simulated durations at or under the actual one: a forecast calibrated at every level puts about 10% of runs in each tenth. Coverage at a level is how often the actual run landed at or under the forecast at that level; at 0.5, 0.8 and 0.9 it is the coverage in the tables above. The baselines give one number for every quantile, with no distribution behind it, so they have no PIT and no levels of their own: each is shown with the share of runs at or under its number, which is its coverage at every level.
+
+P80 coverage by decile of the actual duration is shown for all of them, a baseline's P80 being its one number as in every table above. It is conditioned on the outcome: runs are grouped by how long they actually took, which no forecast knows in advance, so it shows where the misses fall, not a coverage any forecast could be held to. Each run counts equally there, because a decile groups runs by their own length. A run at a decile's upper edge counts in that decile.
+
+These numbers describe the forecasts already drawn for the tables above, on the same sessions. They never choose the method, and they are not counted under "Where agentpace loses".
+
+Selection folds, weeks 2026-W42, 2026-W43, 2026-W44, 2026-W45. PIT, the share of runs in each tenth of the forecast's simulated durations:
+
+| `shrunk` | 0 to 0.1 | 0.1 to 0.2 | 0.2 to 0.3 | 0.3 to 0.4 | 0.4 to 0.5 | 0.5 to 0.6 | 0.6 to 0.7 | 0.7 to 0.8 | 0.8 to 0.9 | 0.9 to 1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Each session counts equally | 20.8% | 7.6% | 6.9% | 8.8% | 9.7% | 7.7% | 9.1% | 10.1% | 8.4% | 10.9% |
+| Each run counts equally | 13.1% | 10.8% | 12.9% | 16.4% | 13.6% | 9.6% | 7.2% | 6.3% | 5.0% | 5.2% |
+
+Coverage at each level:
+
+| `shrunk` | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 0.95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Each session counts equally | 20.8% | 28.5% | 35.3% | 44.1% | 53.8% | 61.5% | 70.6% | 80.7% | 89.1% | 93.6% |
+| Each run counts equally | 13.1% | 23.9% | 36.8% | 53.3% | 66.7% | 76.2% | 83.5% | 89.8% | 94.8% | 96.7% |
+
+Each baseline's coverage at its one number, the same at every level:
+
+| Baseline | Each session counts equally | Each run counts equally |
+|---|---:|---:|
+| human-guess | 99.6% | 99.7% |
+| fixed-rounds | 57.9% | 83.0% |
+| rounds-oracle | 99.9% | 99.7% |
+| global-median | 30.8% | 64.3% |
+
+P80 coverage by decile of the actual duration, conditioned on the outcome, each run counting equally:
+
+| Decile | Actual duration | Runs | `shrunk` | human-guess | fixed-rounds | rounds-oracle | global-median |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | up to 24 s | 305 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 2 | 24 s to 38 s | 304 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 3 | 38 s to 53 s | 310 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 4 | 53 s to 71 s | 279 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 5 | 71 s to 1.6 min | 298 | 99.3% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 6 | 1.6 min to 2.2 min | 299 | 100.0% | 100.0% | 100.0% | 100.0% | 97.0% |
+| 7 | 2.2 min to 3.4 min | 300 | 98.0% | 100.0% | 100.0% | 100.0% | 45.7% |
+| 8 | 3.4 min to 6.1 min | 297 | 90.9% | 100.0% | 98.3% | 100.0% | 0.0% |
+| 9 | 6.1 min to 16.9 min | 299 | 60.2% | 100.0% | 23.4% | 98.0% | 0.0% |
+| 10 | over 16.9 min | 299 | 49.5% | 97.0% | 8.4% | 99.3% | 0.0% |
+
+Locked holdout, weeks 2026-W46, 2026-W47, 2026-W48, 2026-W49. PIT, the share of runs in each tenth of the forecast's simulated durations:
+
+| `shrunk` | 0 to 0.1 | 0.1 to 0.2 | 0.2 to 0.3 | 0.3 to 0.4 | 0.4 to 0.5 | 0.5 to 0.6 | 0.6 to 0.7 | 0.7 to 0.8 | 0.8 to 0.9 | 0.9 to 1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Each session counts equally | 5.3% | 7.4% | 12.4% | 13.0% | 11.0% | 16.0% | 10.8% | 6.8% | 10.3% | 7.1% |
+| Each run counts equally | 6.3% | 9.0% | 11.2% | 12.3% | 13.4% | 12.0% | 11.3% | 8.5% | 10.4% | 5.5% |
+
+Coverage at each level:
+
+| `shrunk` | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 0.95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Each session counts equally | 5.3% | 12.8% | 25.1% | 38.1% | 49.0% | 65.1% | 75.8% | 82.7% | 92.9% | 98.2% |
+| Each run counts equally | 6.3% | 15.4% | 26.5% | 38.9% | 52.3% | 64.3% | 75.6% | 84.2% | 94.5% | 97.9% |
+
+Each baseline's coverage at its one number, the same at every level:
+
+| Baseline | Each session counts equally | Each run counts equally |
+|---|---:|---:|
+| human-guess | 99.6% | 99.7% |
+| fixed-rounds | 61.8% | 65.0% |
+| rounds-oracle | 99.9% | 99.8% |
+| global-median | 22.3% | 27.2% |
+
+P80 coverage by decile of the actual duration, conditioned on the outcome, each run counting equally:
+
+| Decile | Actual duration | Runs | `shrunk` | human-guess | fixed-rounds | rounds-oracle | global-median |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | up to 51 s | 120 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 2 | 51 s to 86 s | 120 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| 3 | 86 s to 2.2 min | 123 | 100.0% | 100.0% | 100.0% | 100.0% | 69.9% |
+| 4 | 2.2 min to 3.3 min | 118 | 93.2% | 100.0% | 100.0% | 100.0% | 0.0% |
+| 5 | 3.3 min to 4.4 min | 119 | 98.3% | 100.0% | 100.0% | 100.0% | 0.0% |
+| 6 | 4.4 min to 6.8 min | 119 | 99.2% | 100.0% | 83.2% | 100.0% | 0.0% |
+| 7 | 6.8 min to 10.9 min | 121 | 67.8% | 100.0% | 33.1% | 100.0% | 0.0% |
+| 8 | 10.9 min to 17.8 min | 119 | 52.9% | 100.0% | 21.0% | 99.2% | 0.0% |
+| 9 | 17.8 min to 36.1 min | 120 | 77.5% | 100.0% | 13.3% | 99.2% | 0.0% |
+| 10 | over 36.1 min | 120 | 52.5% | 96.7% | 0.0% | 99.2% | 0.0% |
+
 ## Where agentpace loses
 
 This section is generated. It lists every split, track, weighting and metric where a baseline beat `shrunk`. Lower is better, except P80 coverage, where nearer 80% wins.

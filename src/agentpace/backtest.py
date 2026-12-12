@@ -13,6 +13,7 @@ the simpler candidate. Every other number is reported whether it flatters the pr
 
 from __future__ import annotations
 
+import bisect
 import math
 import random
 import statistics
@@ -65,6 +66,12 @@ ROUNDS = {
 
 BASELINES = ("human-guess", "fixed-rounds", "rounds-oracle", "global-median")
 ERROR_METRICS = ("mape", "mdape", "male", "pinball")
+# The calibration section's levels, labelled in percent. 0.5, 0.8 and 0.9 are the three above.
+CALIBRATION_LEVELS = tuple(
+    (str(level), level / 100) for level in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95)
+)
+# The PIT bins' inner edges, 0.1 to 0.9. A PIT equal to an edge falls in the bin above it.
+PIT_EDGES = tuple(tenth / 10 for tenth in range(1, 10))
 
 
 @dataclass(frozen=True)
@@ -75,6 +82,10 @@ class Forecast:
     actual: float
     session: str
     harness: str = "claude-code"
+    # Added in 0.19.0 for the calibration section, from the draws the three quantiles above came
+    # from. A forecast that is one number or three has no draws, so these stay empty.
+    pit: float | None = None  # share of the simulated durations at or under the actual
+    levels: tuple[float, ...] = ()  # the forecast at each of CALIBRATION_LEVELS
 
 
 @dataclass(frozen=True)
@@ -132,16 +143,22 @@ def group_folds(rows: Sequence[Row], field: str, minimum: int) -> list[Fold]:
 def _candidate(method: str, use_size: bool) -> Callable[[Fold, random.Random], list[Forecast]]:
     def predict(fold: Fold, rng: random.Random) -> list[Forecast]:
         model = est.fit(fold.train, method, use_size)
-        cache: dict[tuple[str, ...], tuple[float, float, float]] = {}
+        cache: dict[tuple[str, ...], tuple[list[float], tuple[float, ...]]] = {}
         forecasts = []
         for row in _completed(fold.test):
             query = {name: row[name] for name in ("task_kind", "risk", "model", "size")}
             key = tuple(query.values())
             if key not in cache:
-                cache[key] = est.cell_quantiles(model, query, CELL_DRAWS, rng)
-            p50, p80, p90 = cache[key]
+                # The draws `est.cell_quantiles` reads, with the same random calls in the same
+                # order, kept so the calibration section can read more than three quantiles.
+                draws = est.cell_distribution(model, query, CELL_DRAWS, rng)
+                cache[key] = draws, tuple(est.quantile(draws, q) for _, q in CALIBRATION_LEVELS)
+            draws, levels = cache[key]
+            p50, p80, p90 = (est.quantile(draws, q) for q in est.QUANTILES)
+            actual = row["duration_s"]
+            pit = bisect.bisect_right(draws, actual) / len(draws)
             forecasts.append(
-                Forecast(p50, p80, p90, row["duration_s"], row["batch"], row["harness"])
+                Forecast(p50, p80, p90, actual, row["batch"], row["harness"], pit, levels)
             )
         return forecasts
 
@@ -239,6 +256,74 @@ def log_scale(forecasts: dict[str, list[Forecast]], winner: str) -> dict[str, An
                 for key in ("pinball50", "pinball80", "pinball90", "pinball")
             }
             scores.update(skills)
+    return found
+
+
+def _weightings(items: Sequence[Forecast]) -> dict[str, list[float]]:
+    sizes: dict[str, int] = defaultdict(int)
+    for forecast in items:
+        sizes[forecast.session] += 1
+    return {"row": [1.0] * len(items), "session": [1.0 / sizes[f.session] for f in items]}
+
+
+def _share(hits: Sequence[bool], weights: Sequence[float]) -> float:
+    """The weighted share of forecasts where `hits` holds, in percent."""
+    return 100 * (sum(w for hit, w in zip(hits, weights, strict=True) if hit) / sum(weights))
+
+
+def _deciles(forecasts: dict[str, list[Forecast]], names: Sequence[str]) -> dict[str, Any]:
+    """P80 coverage within each tenth of the actual durations, every run counting equally.
+
+    The runs are grouped by their outcome, so this shows where misses fall, not a coverage a
+    forecast could promise. A run equal to an edge falls in the decile below it."""
+    actuals = sorted(f.actual for f in forecasts[names[0]])
+    edges = [est.quantile(actuals, tenth / 10) for tenth in range(1, 10)]
+    rows = [0] * 10
+    for value in actuals:
+        rows[bisect.bisect_left(edges, value)] += 1
+    coverage: dict[str, list[float | None]] = {}
+    for name in names:
+        bins: list[list[bool]] = [[] for _ in range(10)]
+        for f in forecasts[name]:
+            bins[bisect.bisect_left(edges, f.actual)].append(f.actual <= f.p80)
+        coverage[name] = [_share(hits, [1.0] * len(hits)) if hits else None for hits in bins]
+    return {"edges": edges, "rows": rows, "coverage80": coverage}
+
+
+def calibration(forecasts: dict[str, list[Forecast]], winner: str) -> dict[str, Any]:
+    """The shipped method's PIT in ten bins and its coverage at ten levels, in both weightings;
+    each one-number baseline's coverage, which is the same at every level; and P80 coverage by
+    decile of the actual duration for all of them.
+
+    A method gets a PIT and levels only when its forecasts carry the draws they came from. A
+    baseline gives one number for every quantile, so it has neither. Descriptive only: from
+    forecasts already drawn, so no random number is used, and it never chooses a method or enters
+    the losses list."""
+    names = (winner, *BASELINES)
+    found: dict[str, Any] = {"pit": {}, "levels": {}, "at_point": {}}
+    for name in names:
+        items = forecasts[name]
+        weightings = _weightings(items)
+        pits = [f.pit for f in items if f.pit is not None and f.levels]
+        if items and len(pits) == len(items):
+            bins = [bisect.bisect_right(PIT_EDGES, pit) for pit in pits]
+            found["pit"][name] = {
+                key: [_share([b == i for b in bins], weights) for i in range(10)]
+                for key, weights in weightings.items()
+            }
+            found["levels"][name] = {
+                key: {
+                    label: _share([f.actual <= f.levels[i] for f in items], weights)
+                    for i, (label, _) in enumerate(CALIBRATION_LEVELS)
+                }
+                for key, weights in weightings.items()
+            }
+        elif all(f.p50 == f.p80 == f.p90 for f in items):
+            found["at_point"][name] = {
+                key: _share([f.actual <= f.p50 for f in items], weights)
+                for key, weights in weightings.items()
+            }
+    found["deciles"] = _deciles(forecasts, names)
     return found
 
 
@@ -877,16 +962,22 @@ def run(
     }
     report_losses = _losses("time", "pre-run", pre_run, winner)
     report_losses += _losses("time", "oracle-size", oracle, winner)
+    # Added in 0.19.0 as the report's last key, so no earlier key moves. The holdout's entry
+    # follows its status, as every other holdout number does.
+    calibrated = {"time": calibration(forecasts, winner)}
     if locked:
         later = range(len(time), len(time) + len(locked))
+        held = _pooled(per_fold, later)
         report["locked"], locked_losses = _locked_holdout(
             locked,
-            _pooled(per_fold, later),
+            held,
             winner,
             seed,
             population,
             _pooled(every_fold, later),
         )
+        if report["locked"]["status"] == "ok":
+            calibrated["locked"] = calibration(held, winner)
     else:
         report["locked"] = {
             "status": f"not enough data (no weeks after {selection_last_week} yet)",
@@ -958,4 +1049,5 @@ def run(
     if report["locked"]["status"] == "ok":
         locked_losses += _plan_losses("locked", report["locked"]["plans"])
     report["losses"] = report_losses + locked_losses
+    report["calibration"] = calibrated
     return report
