@@ -18,6 +18,7 @@ from agentpace import (
     backtest,
     claims,
     clock,
+    convert,
     estimate,
     forecasts,
     ingest,
@@ -502,6 +503,24 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_convert(args: argparse.Namespace) -> int:
+    """Another tool's task file as an agentpace plan, on stdout. Nothing is written or recorded."""
+    kinds = convert.kind_map(args.kind_map)
+    source = Path(args.file)
+    if not source.is_file():
+        raise ValueError("no file at that path")
+    try:
+        document = json.loads(source.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError("the file is not UTF-8 text") from None
+    except json.JSONDecodeError:
+        raise ValueError("the file is not valid JSON") from None
+    result = convert.task_master(document, args.kind, kinds, args.model, args.agent_cap, args.tag)
+    print(json.dumps(result.plan, indent=2))
+    print(result.summary(), file=sys.stderr)
+    return 0
+
+
 def _first_cached_start(batch: str) -> float | None:
     """The earliest raw start of a session's runs, from the local ingest caches."""
     return _cached_starts().get(batch)
@@ -919,6 +938,33 @@ def build_parser() -> argparse.ArgumentParser:
     compare_cmd.add_argument("--seed", type=int, default=estimate.DEFAULT_SEED)
     compare_cmd.add_argument("--json", action="store_true", help="machine-readable output")
     compare_cmd.set_defaults(handler=cmd_compare)
+
+    convert_cmd = commands.add_parser(
+        "convert", help="print another tool's task file as an agentpace plan; writes nothing"
+    )
+    convert_cmd.add_argument("source", choices=["task-master"], help="the tool the file is from")
+    convert_cmd.add_argument("file", metavar="FILE", help="its task file, such as tasks.json")
+    convert_cmd.add_argument(
+        "--kind",
+        required=True,
+        choices=schema.enum("task_kind"),
+        help="the task kind for every task; no kind is guessed from a title",
+    )
+    convert_cmd.add_argument(
+        "--kind-map",
+        action="append",
+        default=[],
+        metavar="ID=KIND",
+        help="another kind for one task, by its id (repeatable)",
+    )
+    convert_cmd.add_argument("--model", help="the plan's model, for every task")
+    convert_cmd.add_argument("--agent-cap", type=int, help="the plan's agent_cap (default: 1)")
+    convert_cmd.add_argument(
+        "--tag",
+        default=convert.DEFAULT_TAG,
+        help="the tag whose tasks are read, in a tagged file (default: %(default)s)",
+    )
+    convert_cmd.set_defaults(handler=cmd_convert)
 
     score_cmd = commands.add_parser(
         "score", help="score a recorded forecast, or show how your forecasts held up"
