@@ -6,14 +6,16 @@ import dataclasses
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from agentpace import cli, estimate, render, schema
+from agentpace import claims, cli, estimate, paths, render, schema
 from tests.synthetic import dataset, row
 
+REPO = Path(__file__).resolve().parent.parent
 FAMILY = "claude-opus-5-5"
 FAMILY_NOTE = (
     "model read as its public family for {tasks}: rows store the family, so a dated, dotted or "
@@ -199,6 +201,78 @@ class RowsLineCommand(unittest.TestCase):
             first,
         )
         self.assertIn("Rows: completed runs from 2026-W01 to 2026-W06.\n", second)
+
+
+class P90Bound(unittest.TestCase):
+    def test_no_run_left_out_leaves_the_mark_where_it_is(self):
+        self.assertEqual(claims.bound_level(100, 0), 0.9)
+
+    def test_at_the_edge_the_bound_is_the_longest_completed_run(self):
+        self.assertEqual(claims.bound_level(9, 1), 1.0)
+        self.assertEqual(claims.bound_level(90, 10), 1.0)
+        rows = [row(duration_s=60 * (i + 1), batch=f"{i:012x}") for i in range(9)]
+        rows.append(row(outcome="failed", batch="f" * 12))
+        self.assertEqual(claims._p90_bound(rows), "claude-code from 8 min to 9 min")
+
+    def test_past_the_edge_there_is_no_mark(self):
+        self.assertIsNone(claims.bound_level(8, 1))
+        self.assertIsNone(claims.bound_level(89, 10))
+        self.assertIsNone(claims.bound_level(0, 3))
+        rows = [row(harness="codex", batch=f"{i:012x}") for i in range(8)]
+        rows.append(row(harness="codex", outcome="unknown", batch="f" * 12))
+        self.assertEqual(
+            claims._p90_bound(rows),
+            "codex has no such mark, because more than one run in ten did not complete",
+        )
+
+    def test_between_it_reads_the_completed_runs_at_the_raised_level(self):
+        durations = [60 * (i + 1) for i in range(100)]
+        rows = [row(duration_s=d, batch=f"{i:012x}") for i, d in enumerate(durations)]
+        rows += [row(outcome="unknown", batch=f"u{i:011x}") for i in range(5)]
+        level = claims.bound_level(100, 5)
+        self.assertAlmostEqual(level, 0.945)
+        mark = render.duration(estimate.quantile(durations, 0.9))
+        bound = render.duration(estimate.quantile(durations, level))
+        self.assertEqual(claims._p90_bound(rows), f"claude-code from {mark} to {bound}")
+
+
+class P90BoundReadme(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.value = claims.values(
+            schema.read_dataset([paths.seed_dir()]),
+            json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8")),
+        )["p90_bound"]
+
+    def test_the_failed_runs_bullet_carries_the_sentence_and_the_marker(self):
+        bullet = next(
+            line
+            for line in self.readme.splitlines()
+            if line.startswith("- **Failed runs are under-counted.**")
+        )
+        self.assertIn(
+            "Counting every run that did not complete as longer than any completed run moves the "
+            "mark that one run in ten exceeds: <!-- claim:p90_bound -->",
+            bullet,
+        )
+
+    def test_its_values_sit_only_inside_markers(self):
+        unmarked = claims._MARKER.sub("", self.readme)
+        self.assertNotIn(self.value, unmarked)
+        for part in self.value.split("; "):
+            with self.subTest(part=part):
+                self.assertNotIn(part, unmarked)
+        self.assertRegex(
+            self.value, r"^[a-z-]+ (from \d+(\.\d)? [a-z]+ to \d+(\.\d)? [a-z]+|has no)"
+        )
+
+    def test_estimate_prints_nothing_for_it(self):
+        model = estimate.fit(dataset(sessions=20))
+        tasks, cap = estimate.tasks_from_json(plan_document(FAMILY))
+        text = render.plan_text(estimate.estimate(model, tasks, cap, draws=300))
+        self.assertNotIn("one run in ten", text)
+        self.assertFalse(re.search(r"no such mark", text))
 
 
 if __name__ == "__main__":
