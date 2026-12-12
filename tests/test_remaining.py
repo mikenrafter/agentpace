@@ -75,6 +75,31 @@ class Cut(unittest.TestCase):
         # Between two points: p = 0.555, so the P50 level is 0.7775.
         self.assert_remaining(self.cut(555), {"p50": 777.5 - 555})
 
+    def test_the_cut_on_a_curved_grid(self):
+        # The grid is (level x 100)^2 s: 1 s at 0.01, 2500 s at 0.50, 9801 s at 0.99.
+        grid = [float(level * level) for level in range(1, 100)]
+        forecast = {"p50": 2500.0, "p80": 6400.0, "p90": 8100.0}
+        # Elapsed 2550 s lies between 2500 s (0.50) and 2601 s (0.51): p = 0.50 + 0.01 x 50 / 101.
+        share = 0.5 + 0.01 * 50 / 101
+        self.assertAlmostEqual(forecasts.share_at_or_under(grid, 2550), share)
+        cut = forecasts.cut(forecast, grid, 2550)
+        # P50: level p + 0.5 (1 - p) = 0.75 + p / 2 = 0.752475..., so 100 x level = 75.2475...,
+        # between 75^2 = 5625 and 76^2 = 5776: 5625 + 151 x 0.2475... = 5662.38..., less 2550.
+        position = 100 * (share + 0.5 * (1 - share))
+        self.assertAlmostEqual(position, 75.24752475, places=6)
+        expected = {"p50": 5625 + 151 * (position - 75) - 2550}
+        # P80: level 0.8 + 0.2 p = 0.900990..., so 100 x level = 90.0990..., between 90^2 = 8100
+        # and 91^2 = 8281: 8100 + 181 x 0.0990... = 8117.92..., less 2550.
+        position = 100 * (share + 0.8 * (1 - share))
+        self.assertAlmostEqual(position, 90.09900990, places=6)
+        expected["p80"] = 8100 + 181 * (position - 90) - 2550
+        # P90: level 0.9 + 0.1 p = 0.950495..., between 95^2 = 9025 and 96^2 = 9216.
+        position = 100 * (share + 0.9 * (1 - share))
+        self.assertAlmostEqual(position, 95.04950495, places=6)
+        expected["p90"] = 9025 + 191 * (position - 95) - 2550
+        self.assert_remaining(cut, expected)
+        self.assertAlmostEqual(cut.remaining["p50"], 3112.376237, places=4)
+
     def test_below_the_first_point_the_share_runs_from_zero(self):
         self.assertAlmostEqual(forecasts.share_at_or_under(GRID, 5), 0.005)
         self.assert_remaining(self.cut(5), {"p50": 502.5 - 5})
@@ -120,10 +145,19 @@ class Cut(unittest.TestCase):
             [*GRID[:-1], -1.0],
             [*GRID[:-1], "990"],
             list(reversed(GRID)),
+            [*GRID[:-1], 10**400],
         )
         for totals in bad:
             with self.subTest(totals=str(totals)[:30]):
                 self.assertIsNone(forecasts.stored_totals({"totals": totals}))
+
+
+class Damaged(unittest.TestCase):
+    def test_an_integer_too_large_for_a_float_is_refused_not_raised(self):
+        record = {**HAND, "plan": PLAN, "totals": [*GRID[:-1], 10**400]}
+        with self.assertRaises(forecasts.ScoreRefused) as caught:
+            forecasts.cuttable(record)
+        self.assertEqual(f"agentpace: {caught.exception}\n", NO_TOTALS)
 
 
 class Text(unittest.TestCase):
@@ -316,22 +350,29 @@ class Remaining(Home):
                 self.assertEqual(self.run_cli("remaining", key, *extra), (2, "", ONE_TASK_REFUSAL))
         self.assertEqual(self.ledger_bytes(), before)
 
-    def test_the_session_refusals_are_scores(self):
-        cases = {
-            "started before": {"start_offset_s": -60.0},
-            "earlier week": {"week": "2026-W44"},
-        }
-        for name, session in cases.items():
-            with self.subTest(case=name):
-                key = self.forecast()
-                self.session(**session)
-                before = self.ledger_bytes()
-                code, out, err = self.run_cli("remaining", key, "--session", self.batch)
-                self.assertEqual((code, out), (2, ""))
-                self.assertEqual(self.ledger_bytes(), before)
-                self.assertEqual(self.run_cli("score", key, "--session", self.batch)[2], err)
+    def assert_session_refused(self, key, ref, line):
+        before = self.ledger_bytes()
+        code, out, err = self.run_cli("remaining", key, "--session", ref)
+        self.assertEqual((code, out, err), (2, "", f"agentpace: {line}\n"))
+        self.assertEqual(self.ledger_bytes(), before)
 
-    def test_a_session_with_no_cached_start_or_no_run_is_refused_as_score_refuses_it(self):
+    def test_a_session_from_an_earlier_week_is_refused(self):
+        key = self.forecast()
+        self.session(week="2026-W44")
+        self.assert_session_refused(
+            key,
+            self.batch,
+            "that session ran before the forecast was issued, so the forecast cannot be cut at it",
+        )
+
+    def test_a_session_started_before_the_forecast_is_refused(self):
+        key = self.forecast()
+        self.session(start_offset_s=-60.0)
+        self.assert_session_refused(
+            key, self.batch, "that session started before the forecast was issued"
+        )
+
+    def test_a_session_with_no_cached_start_is_refused(self):
         key = self.forecast()
         schema.write_rows(
             paths.local_runs(),
@@ -340,12 +381,20 @@ class Remaining(Home):
                 row(batch=self.batch, week="2026-W45", offset_s=9),
             ],
         )
-        for ref in (self.batch, "0000000000000000"):
-            with self.subTest(ref=ref):
-                code, out, err = self.run_cli("remaining", key, "--session", ref)
-                self.assertEqual((code, out), (2, ""))
-                self.assertTrue(err.startswith("agentpace: "))
-                self.assertEqual(self.run_cli("score", key, "--session", ref)[2], err)
+        self.assert_session_refused(
+            key,
+            self.batch,
+            "cannot verify this session started after the forecast; "
+            "use --elapsed to give your own figure",
+        )
+
+    def test_a_session_with_no_completed_run_is_refused(self):
+        key = self.forecast()
+        self.assert_session_refused(
+            key,
+            "0000000000000000",
+            "that session has no completed local runs; run `agentpace ingest`",
+        )
 
     def test_the_idle_cap_note_is_scores(self):
         key = self.forecast()

@@ -577,6 +577,11 @@ class ScoreCommand(RecordCommand):
         code, _, err = self.run_cli("score", key, "--session", self.batch)
         self.assertNotEqual(code, 0)
         self.assertIn("cannot verify this session started after the forecast", err)
+        self.assertEqual(
+            err,
+            "agentpace: cannot verify this session started after the forecast; "
+            "use --actual to attest it\n",
+        )
 
     def test_a_session_from_an_earlier_week_is_refused(self):
         key = self.forecast()
@@ -584,6 +589,10 @@ class ScoreCommand(RecordCommand):
         code, _, err = self.run_cli("score", key, "--session", self.batch)
         self.assertNotEqual(code, 0)
         self.assertIn("ran before the forecast was issued", err)
+        self.assertEqual(
+            err,
+            "agentpace: that session ran before the forecast was issued, so it cannot score it\n",
+        )
 
     def test_an_attested_actual_is_marked_unverified(self):
         key = self.forecast()
