@@ -17,6 +17,7 @@ from unittest import mock
 from agentpace import cli, paths, prs, render, schema
 from agentpace import estimate as est
 from tests.synthetic import dataset
+from tests.test_own_runs import Scratch, mine
 from tests.test_skills import BANNED_PHRASES
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "agentpace"
@@ -531,6 +532,31 @@ class Options(unittest.TestCase):
         self.assertEqual((args.plan_flag, args.prs), ("x", None))
         args = parser.parse_args(["estimate", "p.json", "--pr", "f.json"])
         self.assertEqual(args.prs, "f.json")
+
+
+class WithTheOtherBlocks(Scratch):
+    """Ruling A10: the plan's output with your own runs above `Warnings:`, then the token lines,
+    then the pull-request block last; in `--json`, `tokens` before `prs`, and `prs` last."""
+
+    def test_the_order_of_the_blocks_and_of_the_json_keys(self):
+        self.store(mine(41, base=900))
+        export = self.root / "prs.json"
+        export.write_text(json.dumps(history(40)), encoding="utf-8")
+        tokened = self.estimate("--tokens")
+        out = self.estimate("--tokens", "--prs", str(export))
+        self.assertTrue(out.startswith(tokened.rstrip("\n") + "\n\n" + HEAD))
+        order = [out.index(text) for text in (render.OWN_RUNS, "Tokens for the plan: ", HEAD)]
+        self.assertEqual(order, sorted(order))
+        if "\nWarnings:\n" in out:
+            self.assertLess(out.index(render.OWN_RUNS), out.index("\nWarnings:\n"))
+            self.assertLess(out.index("\nWarnings:\n"), order[1])
+        self.assertEqual(out.splitlines()[-1], NOTE)
+        keys = list(json.loads(self.estimate("--json", "--tokens", "--prs", str(export))))
+        self.assertLess(keys.index("own_runs"), keys.index("human"))
+        self.assertEqual(keys[-1], "prs")
+        self.assertLess(keys.index("tokens"), keys.index("prs"))
+        plain = list(json.loads(self.estimate("--json", "--tokens")))
+        self.assertEqual(keys[:-1], plain)
 
 
 if __name__ == "__main__":
