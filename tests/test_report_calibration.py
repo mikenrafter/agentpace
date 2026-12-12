@@ -106,6 +106,15 @@ class Calibration(unittest.TestCase):
         session = self.found["levels"]["shrunk"]["session"]
         self.assertEqual(list(session.values()), [50.0] * 10)
 
+    def test_each_label_reads_its_own_level(self):
+        # Levels 10 s to 100 s against an actual of 35 s: missed at 0.1 to 0.3, covered from 0.4.
+        levels = tuple(float(v) for v in range(10, 110, 10))
+        ours = [_drawn(35, "a", 0.3, levels=levels)]
+        found = backtest.calibration(_scored(ours, [_point(35, 35, "a")]), "shrunk")
+        expected = dict(zip(LEVEL_KEYS, [0.0] * 3 + [100.0] * 7, strict=True))
+        for weighting in ("row", "session"):
+            self.assertEqual(found["levels"]["shrunk"][weighting], expected)
+
     def test_a_point_baseline_gets_one_coverage_and_no_pit(self):
         for name in backtest.BASELINES:
             self.assertNotIn(name, self.found["pit"])
@@ -206,6 +215,13 @@ class Streams(unittest.TestCase):
                 (forecast.levels[4], forecast.levels[7], forecast.levels[8]),
                 (forecast.p50, forecast.p80, forecast.p90),
             )
+
+    def test_a_draw_equal_to_the_actual_counts_as_at_or_under(self):
+        row = dict(backtest._completed(self.fold.test)[0], duration_s=2)
+        fold = backtest.Fold(self.fold.name, self.fold.train, [row])
+        with mock.patch.object(est, "cell_distribution", return_value=[1.0, 2.0, 3.0, 4.0]):
+            (found,) = backtest._candidate(est.DEFAULT_METHOD, False)(fold, random.Random(1))
+        self.assertEqual(found.pit, 0.5)
 
     def test_a_baseline_carries_no_draws(self):
         forecasts = backtest._baselines()["global-median"](self.fold, random.Random(1))
