@@ -9,6 +9,7 @@ from typing import Any
 
 from agentpace import forecasts
 from agentpace.estimate import HumanPart, PlanRange
+from agentpace.prs import MIN_PRS, Latency, Stage
 
 HUMAN_PART = "Human part (review, testing, decisions, waiting between agent turns)"
 CLOCK_NOTE = (
@@ -179,6 +180,69 @@ def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
     data = plan_dict(plan)
     if idle_cap is not None:
         data["idle_cap"] = idle_cap
+    return json.dumps(data, indent=2)
+
+
+PRS_NOTE = (
+    "Time as a draft counts in pickup: the export holds no ready-for-review time. These are waits "
+    "on your own history, not effort, and a plan task is an agent run, not a pull request: nothing "
+    "here is added to the total above, multiplied by the plan or taken from it."
+)
+_PRS_HEADINGS = {"agent": "Agent-authored, by the rule you gave:", "other": "Other:"}
+
+
+def _prs_stage(label: str, stage: Stage, no_review: int | None = None) -> str:
+    """One wait on its own line. Below the floor the line says so instead of a figure."""
+    missing = "" if no_review is None else f"{no_review} merged with no such review"
+    if stage.p50 is None or stage.p80 is None or stage.p90 is None:
+        tail = f"; {missing}" if missing else ""
+        return f"  {label}: not enough merged pull requests (n = {stage.n}, need {MIN_PRS}){tail}"
+    counts = f"n = {stage.n}; {missing}" if missing else f"n = {stage.n}"
+    return (
+        f"  {label}: P50 {duration(stage.p50)}, P80 {duration(stage.p80)}, "
+        f"P90 {duration(stage.p90)} ({counts})"
+    )
+
+
+def prs_text(latency: Latency) -> str:
+    """`estimate --prs`: the user's own pull-request waits, in calendar time, on lines of their
+    own. No login, branch name or other text from the file is shown."""
+    between = (
+        f" between {latency.first_day} and {latency.last_day}"
+        if latency.first_day is not None
+        else ""
+    )
+    lines = [
+        f"Your pull requests, from the file you exported: {latency.merged} merged{between} "
+        "(calendar time, not the session clock)."
+    ]
+    for name, group in latency.groups:
+        if name in _PRS_HEADINGS:
+            lines.append(_PRS_HEADINGS[name])
+        lines += [
+            _prs_stage(
+                "Pickup, opened to the first review by someone else", group.pickup, group.no_review
+            ),
+            _prs_stage("Review, that first review to merge", group.review),
+            _prs_stage("Opened to merge", group.opened_to_merge),
+        ]
+    lines.append(PRS_NOTE)
+    return "\n".join(lines)
+
+
+def prs_dict(latency: Latency) -> dict[str, Any]:
+    """The `prs` key of `estimate --json`: counts and seconds only, no date, login or branch."""
+    return {
+        "merged": latency.merged,
+        "split": len(latency.groups) > 1,
+        **{name: dataclasses.asdict(group) for name, group in latency.groups},
+    }
+
+
+def with_prs(plan_json_text: str, latency: Latency) -> str:
+    """`plan_json`'s output with `prs` added as its last key; every other key is as it was."""
+    data = json.loads(plan_json_text)
+    data["prs"] = prs_dict(latency)
     return json.dumps(data, indent=2)
 
 
