@@ -44,7 +44,7 @@ class PlanHint(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
 
-    def run_hint(self, stdin=None, stdout=None):
+    def run_hint(self, stdin=None, stdout=None, argv=("plan-hint",)):
         out = io.StringIO() if stdout is None else stdout
         err = io.StringIO()
         stdin = io.StringIO("") if stdin is None else stdin
@@ -54,7 +54,7 @@ class PlanHint(unittest.TestCase):
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
-            code = cli.main(["plan-hint"])
+            code = cli.main(list(argv))
         text = out.getvalue() if stdout is None else ""
         return code, text, err.getvalue()
 
@@ -82,12 +82,31 @@ class PlanHint(unittest.TestCase):
                 "tool_input": {"plan": f"{MARKER}: build it in 3 weeks"},
             }
         )
-        stdin = io.StringIO(payload)
+        # A real text stream over bytes, so a read through `sys.stdin.buffer` is caught too.
+        stdin = io.TextIOWrapper(io.BytesIO(payload.encode()), encoding="utf-8")
         code, out, err = self.run_hint(stdin=stdin)
         self.assertEqual(code, 0)
         self.assertNotIn(MARKER, out + err)
         self.assertEqual(json.loads(out), EXPECTED)
+        self.assertEqual(stdin.buffer.tell(), 0)
         self.assertEqual(stdin.tell(), 0)
+
+    def test_extra_arguments_are_ignored_and_it_still_exits_0(self):
+        for extra in ("x", "--x", "--version"):
+            with self.subTest(extra=extra):
+                code, out, err = self.run_hint(argv=("plan-hint", extra))
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(json.loads(out), EXPECTED)
+
+    def test_other_commands_still_refuse_unknown_arguments(self):
+        err = io.StringIO()
+        with (
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            cli.main(["runs", "--last", "3", "zzz"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertTrue(err.getvalue().endswith("agentpace: error: unrecognized arguments: zzz\n"))
 
     def test_closed_or_missing_stdin_still_exits_0(self):
         closed = io.StringIO(MARKER)
