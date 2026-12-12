@@ -1,8 +1,11 @@
-"""`estimate --tokens` (S11): a token range for the plan, printed last and only with the flag.
+"""`estimate --tokens` (S11): a token range for the plan, after its output and only with the flag.
 
 The range is the fixed definition in `tokens.py` on its own stream, so the duration output is the
 same with or without the flag. A guard withholds the range when a task leans on a broader cell
-whose runs of that kind come from harnesses that count cached input differently.
+whose runs come from harnesses that count cached input differently.
+
+A later block (`--prs`) may print after the token lines and add a key after `tokens`, so the tests
+pin what follows the plan's own output, never what ends the output.
 """
 
 import contextlib
@@ -23,7 +26,7 @@ from tests.test_skills import BANNED_PHRASES
 
 DRAWS = "500"
 NOT_GIVEN_TAIL = (
-    " fall in cells with too few runs, and the broader runs of that kind come from harnesses "
+    " fall in cells with too few runs, and the broader runs they lean on come from harnesses "
     "whose readers count cached input differently, so a range would mix two counts."
 )
 LINE_ONE_TAIL = (
@@ -99,25 +102,39 @@ class Run(unittest.TestCase):
     def tasks(self, plan):
         return est.tasks_from_json(json.loads(plan.read_text(encoding="utf-8")))[0]
 
+    def added(self, plan, *extra):
+        """The lines `--tokens` adds after the plan's own output, which must not change."""
+        without = self.estimate(plan, *extra)
+        tokened = self.estimate(plan, "--tokens", *extra)
+        self.assertTrue(tokened.startswith(without))
+        lines = tokened[len(without) :].splitlines()
+        self.assertEqual(lines[0], "")
+        return lines[1:]
+
+    def added_json(self, plan, *extra):
+        """The keys `--tokens` adds, after every key of the plan's own JSON, which must not move."""
+        without = json.loads(self.estimate(plan, "--json", *extra))
+        tokened = json.loads(self.estimate(plan, "--json", "--tokens", *extra))
+        self.assertEqual(list(tokened)[: len(without)], list(without))
+        self.assertEqual({key: tokened[key] for key in without}, without)
+        return {key: value for key, value in tokened.items() if key not in without}
+
 
 class WithoutTheFlag(Run):
     def test_text_is_unchanged_and_the_token_lines_follow_it(self):
         plan = self.plan({"id": "a", "kind": "feature"}, {"id": "b", "kind": "review"})
-        without = self.estimate(plan)
-        self.assertNotIn("Tokens", without)
-        tokened = self.estimate(plan, "--tokens")
-        lines = tokened.splitlines()
-        self.assertEqual(tokened, without + "\n".join(lines[-3:]) + "\n")
-        self.assertEqual(lines[-3], "")
-        self.assertTrue(lines[-2].startswith("Tokens for the plan: P50 "))
-        self.assertTrue(lines[-1].startswith("From the same cells as the durations above, on "))
+        self.assertNotIn("Tokens", self.estimate(plan))
+        lines = self.added(plan)
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(lines[0].startswith("Tokens for the plan: P50 "))
+        self.assertTrue(lines[1].startswith("From the same cells as the durations above, on "))
 
-    def test_json_gains_one_last_key_and_nothing_else_moves(self):
+    def test_json_gains_one_key_after_its_own_and_nothing_else_moves(self):
         plan = self.plan({"id": "a", "kind": "feature"}, {"id": "b", "kind": "review"})
         without = self.estimate(plan, "--json")
         self.assertNotIn("tokens", json.loads(without))
+        self.assertEqual(set(self.added_json(plan)), {"tokens"})
         tokened = json.loads(self.estimate(plan, "--json", "--tokens"))
-        self.assertEqual(list(tokened)[-1], "tokens")
         del tokened["tokens"]
         self.assertEqual(json.dumps(tokened, indent=2) + "\n", without)
 
@@ -127,7 +144,7 @@ class WithoutTheFlag(Run):
         code, tokened, err = self.run_cli("estimate", "--example", "--draws", "200", "--tokens")
         self.assertEqual((code, err), (0, ""))
         self.assertTrue(tokened.startswith(without))
-        self.assertEqual(tokened[len(without) :].count("\n"), 3)
+        self.assertTrue(tokened[len(without) :].startswith("\nTokens for the plan: "))
 
     def test_the_ledger_stores_nothing_about_tokens(self):
         plan = self.plan({"id": "a", "kind": "feature"})
@@ -193,18 +210,18 @@ class TheRange(Run):
 
     def test_the_second_line_counts_the_runs_the_token_fit_used(self):
         plan = self.plan({"id": "a", "kind": "feature"})
-        lines = self.estimate(plan, "--tokens").splitlines()
+        lines = self.added(plan)
         found = tokens.forecast(self.rows, self.tasks(plan), draws=int(DRAWS))
         used = est.fit(self.rows).rows_used
         self.assertNotEqual(found.runs, used)
         self.assertEqual(found.first_week, "2026-W02")
         self.assertEqual(
-            lines[-1],
+            lines[1],
             f"From the same cells as the durations above, on {found.runs} completed runs from "
             f"2026-W02 to 2026-W04{LINE_TWO_TAIL}",
         )
         self.assertEqual(
-            lines[-2],
+            lines[0],
             f"Tokens for the plan: P50 {render.token_count(found.p50)}, "
             f"P80 {render.token_count(found.p80)}, P90 {render.token_count(found.p90)}"
             f"{LINE_ONE_TAIL}",
@@ -213,13 +230,13 @@ class TheRange(Run):
     def test_another_method_or_size_says_the_token_cells_are_their_own(self):
         plan = self.plan({"id": "a", "kind": "feature"})
         start = "From kind x risk x model cells by the shrunk method, as every token range is, on "
-        shrunk = self.estimate(plan, "--tokens").splitlines()
+        shrunk = self.added(plan)
         for extra in (["--method", "global"], ["--method", "backoff"], ["--use-size"]):
             with self.subTest(extra=extra):
-                lines = self.estimate(plan, "--tokens", *extra).splitlines()
-                self.assertTrue(lines[-1].startswith(start))
-                self.assertEqual(lines[-2], shrunk[-2])
-                self.assertEqual(lines[-1].partition(" on ")[2], shrunk[-1].partition(" on ")[2])
+                lines = self.added(plan, *extra)
+                self.assertTrue(lines[1].startswith(start))
+                self.assertEqual(lines[0], shrunk[0])
+                self.assertEqual(lines[1].partition(" on ")[2], shrunk[1].partition(" on ")[2])
 
     def test_no_banned_phrase(self):
         plan = self.plan({"id": "a", "kind": "feature"})
@@ -235,16 +252,37 @@ class Guard(Run):
             {"id": "b", "kind": "feature", "model": "gpt-new"},
             {"id": "c", "kind": "feature", "model": "gpt-other"},
         )
-        lines = self.estimate(plan, "--tokens").splitlines()
         self.assertEqual(
-            lines[-2:], ["", f"Tokens for the plan: not given. b and c{NOT_GIVEN_TAIL}"]
+            self.added(plan), [f"Tokens for the plan: not given. b and c{NOT_GIVEN_TAIL}"]
         )
-        self.assertIsNone(json.loads(self.estimate(plan, "--json", "--tokens"))["tokens"])
+
+    def test_json_names_the_withheld_tasks_directly_after_tokens(self):
+        plan = self.plan(
+            {"id": "a", "kind": "feature"},
+            {"id": "b", "kind": "feature", "model": "gpt-new"},
+            {"id": "c", "kind": "feature", "model": "gpt-other"},
+        )
+        added = self.added_json(plan)
+        self.assertEqual(list(added)[:2], ["tokens", "tokens_withheld_for"])
+        self.assertEqual(added, {"tokens": None, "tokens_withheld_for": ["b", "c"]})
 
     def test_one_id_alone(self):
         plan = self.plan({"id": "a", "kind": "feature", "model": "gpt-new"})
-        last = self.estimate(plan, "--tokens").splitlines()[-1]
-        self.assertEqual(last, f"Tokens for the plan: not given. a{NOT_GIVEN_TAIL}")
+        self.assertEqual(self.added(plan), [f"Tokens for the plan: not given. a{NOT_GIVEN_TAIL}"])
+
+    def test_an_unseen_kind_reads_every_run_with_a_count(self):
+        # No run of kind refactor has a token count, so its mean comes from all of them, and
+        # here those hold Claude Code and Codex runs.
+        plan = self.plan({"id": "r", "kind": "refactor"})
+        self.assertEqual(self.added(plan), [f"Tokens for the plan: not given. r{NOT_GIVEN_TAIL}"])
+        self.assertEqual(self.added_json(plan), {"tokens": None, "tokens_withheld_for": ["r"]})
+
+    def test_an_unseen_kind_under_one_harness_keeps_the_range(self):
+        self.rows = claude_rows()
+        schema.write_rows(self.data, self.rows)
+        plan = self.plan({"id": "r", "kind": "refactor"})
+        self.assertTrue(self.added(plan)[0].startswith("Tokens for the plan: P50 "))
+        self.assertEqual(set(self.added_json(plan)), {"tokens"})
 
     def test_a_cell_that_stands_alone_keeps_the_range(self):
         plan = self.plan({"id": "a", "kind": "feature"}, {"id": "b", "kind": "feature"})
@@ -254,12 +292,12 @@ class Guard(Run):
                 {"task_kind": "feature", "risk": "normal", "model": "claude-opus-5-5"}
             ).thin
         )
-        self.assertIn("Tokens for the plan: P50 ", self.estimate(plan, "--tokens"))
+        self.assertTrue(self.added(plan)[0].startswith("Tokens for the plan: P50 "))
 
     def test_a_kind_of_one_harness_with_tokens_keeps_the_range(self):
         # The codex docs rows hold no token count, so docs runs with tokens are Claude Code only.
         plan = self.plan({"id": "a", "kind": "docs", "model": "gpt-new"})
-        self.assertIn("Tokens for the plan: P50 ", self.estimate(plan, "--tokens"))
+        self.assertTrue(self.added(plan)[0].startswith("Tokens for the plan: P50 "))
 
     def test_the_helper_is_the_fit_s_own_thin_rule(self):
         model = tokens.fit(self.rows)
@@ -269,6 +307,7 @@ class Guard(Run):
                 {"id": "unseen", "kind": "feature", "model": "gpt-new"},
                 {"id": "nomodel", "kind": "feature", "model": None},
                 {"id": "docs", "kind": "docs", "model": "gpt-new"},
+                {"id": "refactor", "kind": "refactor"},
             )
         )
         located = {
@@ -277,9 +316,11 @@ class Guard(Run):
             )
             for task in tasks
         }
-        self.assertEqual([k for k, cell in located.items() if cell.thin], ["unseen", "docs"])
+        thin = [key for key, cell in located.items() if cell.thin]
+        self.assertEqual(thin, ["unseen", "docs", "refactor"])
         self.assertEqual(located["unseen"].pooled_from, "feature x normal")
-        self.assertEqual(tokens.mixed_counts(model, self.rows, tasks), ["unseen"])
+        self.assertEqual(located["refactor"].pooled_from, "all")
+        self.assertEqual(tokens.mixed_counts(model, self.rows, tasks), ["unseen", "refactor"])
 
 
 class TooFewRuns(Run):
@@ -289,15 +330,15 @@ class TooFewRuns(Run):
             item.pop("tokens", None)
         schema.write_rows(self.data, self.rows)
         plan = self.plan({"id": "a", "kind": "feature"})
-        without = self.estimate(plan)
-        tokened = self.estimate(plan, "--tokens")
         recorded = sum(1 for item in self.rows if tokens.recorded(item))
         self.assertEqual(
-            tokened,
-            f"{without}\nTokens for the plan: not given. The rows hold {recorded} completed runs "
-            "with a token count, too few for a range: it needs at least 10.\n",
+            self.added(plan),
+            [
+                f"Tokens for the plan: not given. The rows hold {recorded} completed runs "
+                "with a token count, too few for a range: it needs at least 10."
+            ],
         )
-        self.assertIsNone(json.loads(self.estimate(plan, "--json", "--tokens"))["tokens"])
+        self.assertEqual(self.added_json(plan), {"tokens": None})
 
 
 class Abbreviations(Run):
