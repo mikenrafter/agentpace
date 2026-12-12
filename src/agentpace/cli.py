@@ -21,6 +21,7 @@ from agentpace import (
     estimate,
     forecasts,
     ingest,
+    own,
     paths,
     pseudonym,
     render,
@@ -313,6 +314,20 @@ def _dataset(sources: Sequence[str]) -> list[schema.Row]:
     return rows
 
 
+def _own_runs(tasks: Sequence[estimate.Task], data: Sequence[str]) -> tuple[own.Cell, ...]:
+    """Your runs beside the seed's, for the default pool only: rows passed with --data were
+    chosen, and with no unpublished local row there is nothing of yours to show. An output only;
+    the rows the fit reads are `_dataset`'s, untouched."""
+    if data:
+        return ()
+    store = paths.local_runs()
+    local = schema.read_dataset([store]) if store.exists() else []
+    if not local:
+        return ()
+    seed = paths.seed_dir()
+    return own.beside(tasks, schema.read_dataset([seed]) if seed.exists() else [], local)
+
+
 def _plan_text(args: argparse.Namespace) -> str:
     if args.example and args.plan is not None:
         raise ValueError("give a plan or --example, not both")
@@ -406,10 +421,12 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
     plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
+    # Never beside the shipped example, whose output the README quotes byte for byte.
+    mine = () if args.example else _own_runs(tasks, args.data)
     if args.json:
-        print(render.plan_json(plan, caps.as_dict() if caps.shown else None))
+        print(render.plan_json(plan, caps.as_dict() if caps.shown else None, mine))
     else:
-        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None))
+        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -496,11 +513,12 @@ def cmd_compare(args: argparse.Namespace) -> int:
     human = _human_part(paths.turns_file())
     plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
     plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    mine = (_own_runs(tasks_a, args.data), _own_runs(tasks_b, args.data))
     if args.json:
-        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None))
+        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
     notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
-    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes))
+    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes, mine))
     return 0
 
 

@@ -7,7 +7,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from agentpace import forecasts
+from agentpace import forecasts, own
 from agentpace.estimate import HumanPart, PlanRange
 
 HUMAN_PART = "Human part (review, testing, decisions, waiting between agent turns)"
@@ -115,9 +115,41 @@ def rows_text(plan: PlanRange) -> str | None:
     return line
 
 
-def plan_text(plan: PlanRange, quoted: str | None = None, idle_cap: str | None = None) -> str:
+OWN_RUNS = (
+    "Your own runs beside the seed's, by cell (medians of completed runs; the range above pools "
+    "both and is not adjusted by this):"
+)
+
+
+def _own_side(name: str, side: own.Side) -> str:
+    if side.median_s is None:
+        return f"{name} n={side.n}, too few to show (need {own.MIN_RUNS})"
+    return f"{name} {duration(side.median_s)} (n={side.n})"
+
+
+def own_runs_lines(cells: Sequence[own.Cell]) -> list[str]:
+    """Your runs beside the seed's, one line per cell: each side's median and count, nothing
+    computed between them. No lines when there is no cell to show."""
+    if not cells:
+        return []
+    return [
+        OWN_RUNS,
+        *(
+            f"  {cell.cell}: {_own_side('yours', cell.yours)}, {_own_side('seed', cell.seed)}"
+            for cell in cells
+        ),
+    ]
+
+
+def plan_text(
+    plan: PlanRange,
+    quoted: str | None = None,
+    idle_cap: str | None = None,
+    own_runs: Sequence[own.Cell] = (),
+) -> str:
     """The text form. `idle_cap` is the finished `Idle cap:` line, under the quote when there is
-    one and directly above the clock note."""
+    one and directly above the clock note. `own_runs`, when it holds a cell, is a block of its own
+    above the warnings; every other line is the same with or without it."""
     width = max(len("task"), *(len(task.id) for task in plan.tasks))
     capacity = review_capacity_text(plan.human)
     lines = [
@@ -163,6 +195,8 @@ def plan_text(plan: PlanRange, quoted: str | None = None, idle_cap: str | None =
         lines.append(weeks)
     if plan.size_used:
         lines.append("Size used: oracle track, stored size is measured after a run.")
+    if own_runs:
+        lines += ["", *own_runs_lines(own_runs)]
     if plan.warnings:
         lines += ["", "Warnings:", *(f"  - {note}" for note in plan.warnings)]
     return "\n".join(lines)
@@ -174,9 +208,26 @@ def plan_dict(plan: PlanRange) -> dict[str, Any]:
     return data
 
 
-def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
-    """The JSON form. `idle_cap`, when given, is added as one top-level key of that name."""
-    data = plan_dict(plan)
+def with_own_runs(data: dict[str, Any], own_runs: Sequence[own.Cell]) -> dict[str, Any]:
+    """`data` with an `own_runs` key just before `human` when there is a cell to show; else
+    `data` as it was. Every other key keeps its place and value."""
+    if not own_runs:
+        return data
+    shown = [dataclasses.asdict(cell) for cell in own_runs]
+    out: dict[str, Any] = {}
+    for key, value in data.items():
+        if key == "human":
+            out["own_runs"] = shown
+        out[key] = value
+    return out
+
+
+def plan_json(
+    plan: PlanRange, idle_cap: dict[str, Any] | None = None, own_runs: Sequence[own.Cell] = ()
+) -> str:
+    """The JSON form. `idle_cap`, when given, is added as one top-level key of that name, and
+    `own_runs` as one key before `human` when it holds a cell."""
+    data = with_own_runs(plan_dict(plan), own_runs)
     if idle_cap is not None:
         data["idle_cap"] = idle_cap
     return json.dumps(data, indent=2)
@@ -281,26 +332,37 @@ def compare_table(a: PlanRange, b: PlanRange, notes: Sequence[str]) -> str:
     return "\n".join(lines)
 
 
-def compare_text(a: PlanRange, b: PlanRange, idle_cap: str | None, notes: Sequence[str]) -> str:
+def compare_text(
+    a: PlanRange,
+    b: PlanRange,
+    idle_cap: str | None,
+    notes: Sequence[str],
+    own_runs: tuple[Sequence[own.Cell], Sequence[own.Cell]] = ((), ()),
+) -> str:
     """Each side as `estimate` prints it, named by position, then the comparison table."""
     return "\n".join(
         [
             "Plan A, the first file:",
-            plan_text(a, None, idle_cap),
+            plan_text(a, None, idle_cap, own_runs[0]),
             "",
             "Plan B, the second file:",
-            plan_text(b, None, idle_cap),
+            plan_text(b, None, idle_cap, own_runs[1]),
             "",
             compare_table(a, b, notes),
         ]
     )
 
 
-def compare_json(a: PlanRange, b: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
+def compare_json(
+    a: PlanRange,
+    b: PlanRange,
+    idle_cap: dict[str, Any] | None = None,
+    own_runs: tuple[Sequence[own.Cell], Sequence[own.Cell]] = ((), ()),
+) -> str:
     """`{"a": ..., "b": ...}`, each the plan dict `estimate --json` prints."""
     sides = {}
-    for key, plan in (("a", a), ("b", b)):
-        data = plan_dict(plan)
+    for key, plan, cells in (("a", a, own_runs[0]), ("b", b, own_runs[1])):
+        data = with_own_runs(plan_dict(plan), cells)
         if idle_cap is not None:
             data["idle_cap"] = idle_cap
         sides[key] = data
