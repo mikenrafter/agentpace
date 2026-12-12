@@ -176,6 +176,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace label <ref>` | Correct the kind or risk of a run |
 | `agentpace share` | Preview exact rows, or write a file to contribute |
 | `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
+| `agentpace remaining <id>` | Cut a recorded forecast at the time already elapsed in a session you name (`--session`) or at your own figure (`--elapsed`): the time left by P50, P80 and P90. Not a new forecast, and nothing is recorded |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
 
 | Maintain | What it does |

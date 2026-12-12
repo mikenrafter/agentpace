@@ -404,7 +404,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     human = _human_part(Path(args.turns) if args.turns else paths.turns_file())
     if capacity is not None:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
-    plan = estimate.estimate(model, tasks, cap, args.draws, args.seed, human)
+    # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
+    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
     if args.json:
         print(render.plan_json(plan, caps.as_dict() if caps.shown else None))
     else:
@@ -418,6 +419,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             quoted=args.quoted,
             plan_name=plan_name,
             revises=revises,
+            totals=totals,
         )
         forecasts.append(paths.forecasts_file(), record)
         note = f"recorded forecast {record['id']} in {paths.forecasts_file()}"
@@ -512,10 +514,28 @@ def _session_of(ref: str) -> str:
     return ref.split(":", 1)[0]
 
 
-def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
-    forecast = ledger.forecasts.get(args.id)
+def _recorded(ledger: forecasts.Ledger, key: str) -> forecasts.Record:
+    """The recorded forecast with exactly that id, or a refusal; never a guess."""
+    forecast = ledger.forecasts.get(key)
     if forecast is None:
         raise ValueError("no recorded forecast has that id; see ~/.agentpace/forecasts.jsonl")
+    return forecast
+
+
+def _named_session(ref: str) -> tuple[str, list[schema.Row], float | None, str | None]:
+    """The session the user named, as `score` and `remaining` both read it: its batch, its
+    completed local runs, its earliest cached start, and the store's idle-cap note. Matching uses
+    the batch, never a raw session id, and only the user picks the session."""
+    batch = _session_of(ref)
+    store = paths.local_runs()
+    local = _local_rows()
+    note = clock.session_note(clock.store_cap(store, local), store.name)
+    rows = [r for r in local if r["batch"] == batch and r["outcome"] == "completed"]
+    return batch, rows, _first_cached_start(batch), note
+
+
+def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
+    forecast = _recorded(ledger, args.id)
     if (args.session is None) == (args.actual is None):
         raise ValueError("give --session <ref> or --actual <duration>, not both")
     note = None
@@ -532,13 +552,9 @@ def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
         )
         source = "attested by you"
     else:
-        batch = _session_of(args.session)
-        store = paths.local_runs()
-        local = _local_rows()
-        note = clock.session_note(clock.store_cap(store, local), store.name)
-        rows = [r for r in local if r["batch"] == batch and r["outcome"] == "completed"]
+        batch, rows, first_start, note = _named_session(args.session)
         try:
-            actual, basis = forecasts.check_session(forecast, rows, _first_cached_start(batch))
+            actual, basis = forecasts.check_session(forecast, rows, first_start)
         except forecasts.ScoreRefused as refused:
             raise ValueError(str(refused)) from None
         record = forecasts.score_record(
@@ -584,6 +600,31 @@ def cmd_score(args: argparse.Namespace) -> int:
     if args.session or args.actual:
         raise ValueError("give the forecast id to score")
     print(render.ledger_summary_text(forecasts.summarize(ledger), forecasts.unscored(ledger)))
+    return 0
+
+
+def cmd_remaining(args: argparse.Namespace) -> int:
+    """A recorded forecast cut at the time elapsed. It fits nothing, draws nothing and records
+    nothing: the ledger is only read."""
+    forecast = _recorded(forecasts.read(paths.forecasts_file()), args.id)
+    if (args.session is None) == (args.elapsed is None):
+        raise ValueError("give --session <ref> or --elapsed <duration>, not both")
+    note = None
+    try:
+        grid = forecasts.cuttable(forecast)
+        if args.elapsed is not None:
+            elapsed = forecasts.parse_duration(args.elapsed)
+            if elapsed is None:
+                raise ValueError('--elapsed needs "<number> <unit>", such as "2h" or "45 min"')
+        else:
+            _, rows, first_start, note = _named_session(args.session)
+            elapsed = forecasts.session_elapsed(forecast, rows, first_start)
+    except forecasts.ScoreRefused as refused:
+        raise ValueError(str(refused)) from None
+    if note is not None:
+        print(note, file=sys.stderr)
+    cut = forecasts.cut(forecast, grid, elapsed)
+    print(render.remaining_text(forecast, cut, from_session=args.session is not None))
     return 0
 
 
@@ -932,6 +973,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     score_cmd.add_argument("--actual", metavar="DURATION", help='your own figure, such as "2h"')
     score_cmd.set_defaults(handler=cmd_score)
+
+    remaining_cmd = commands.add_parser(
+        "remaining", help="cut a recorded forecast at the time already elapsed; records nothing"
+    )
+    remaining_cmd.add_argument("id", help="forecast id from `estimate --record`")
+    remaining_cmd.add_argument(
+        "--session",
+        metavar="REF",
+        help="a session that started after the forecast, or any run ref from `runs` (its session "
+        "is used); the time elapsed is its completed runs' span on its own clock",
+    )
+    remaining_cmd.add_argument(
+        "--elapsed", metavar="DURATION", help='your own figure for the time elapsed, such as "2h"'
+    )
+    remaining_cmd.set_defaults(handler=cmd_remaining)
 
     turns_cmd = commands.add_parser(
         "turns", help="measure how long you wait between agent turns, kept local"

@@ -118,6 +118,21 @@ class Ledger(unittest.TestCase):
         forecasts.append(self.path, named)
         self.assertEqual(forecasts.read(self.path).forecasts, {named["id"]: named})
 
+    def test_totals_are_kept_only_when_given_and_leave_the_rest_as_it_was(self):
+        plain = self.record()
+        self.assertNotIn("totals", plain)
+        self.assertEqual(plain["id"], "faf82824")
+        cut = self.record(totals=[float(value) for value in range(1, 1001)])
+        self.assertEqual(len(cut["totals"]), 99)
+        self.assertEqual(cut["totals"][49], 500.5)
+        rest = {key: value for key, value in cut.items() if key not in ("totals", "id")}
+        self.assertEqual(rest, {key: value for key, value in plain.items() if key != "id"})
+        # The id hashes the whole record, as it always has, so the totals are part of it.
+        self.assertEqual(forecasts.record_id(cut), cut["id"])
+        self.assertNotEqual(cut["id"], plain["id"])
+        forecasts.append(self.path, cut)
+        self.assertEqual(forecasts.read(self.path).forecasts, {cut["id"]: cut})
+
     def test_an_old_ledger_reads_exactly_as_before(self):
         old = self.record()
         score = forecasts.score_record(
@@ -312,6 +327,20 @@ class RecordCommand(unittest.TestCase):
         # Read line by line: two runs in the same second share an id.
         lines = paths.forecasts_file().read_text(encoding="utf-8").splitlines()
         self.assertEqual([json.loads(line)["plan_name"] for line in lines], ["auth API"] * 2)
+
+    def test_a_record_without_totals_still_reads_and_scores(self):
+        self.estimate("--record")
+        (record,) = self.ledger().values()
+        self.assertEqual(len(record["totals"]), 99)
+        old = {key: value for key, value in record.items() if key not in ("totals", "id")}
+        old["id"] = forecasts.record_id(old)
+        paths.forecasts_file().write_text("", encoding="utf-8")
+        forecasts.append(paths.forecasts_file(), old)
+        self.assertEqual(list(self.ledger()), [old["id"]])
+        code, out, err = self.run_cli("score", old["id"], "--actual", "2h")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"Recorded score for {old['id']}.", out)
+        self.assertEqual(forecasts.read(paths.forecasts_file()).scores[0]["actual_s"], 7200)
 
     def test_a_record_without_the_flags_has_no_new_fields(self):
         self.estimate("--record")
@@ -548,6 +577,11 @@ class ScoreCommand(RecordCommand):
         code, _, err = self.run_cli("score", key, "--session", self.batch)
         self.assertNotEqual(code, 0)
         self.assertIn("cannot verify this session started after the forecast", err)
+        self.assertEqual(
+            err,
+            "agentpace: cannot verify this session started after the forecast; "
+            "use --actual to attest it\n",
+        )
 
     def test_a_session_from_an_earlier_week_is_refused(self):
         key = self.forecast()
@@ -555,6 +589,10 @@ class ScoreCommand(RecordCommand):
         code, _, err = self.run_cli("score", key, "--session", self.batch)
         self.assertNotEqual(code, 0)
         self.assertIn("ran before the forecast was issued", err)
+        self.assertEqual(
+            err,
+            "agentpace: that session ran before the forecast was issued, so it cannot score it\n",
+        )
 
     def test_an_attested_actual_is_marked_unverified(self):
         key = self.forecast()

@@ -15,6 +15,7 @@ agentpace [--version] <command> [options]
 | [`estimate`](#estimate) | P50/P80/P90 for a plan of tasks |
 | [`compare`](#compare) | Two plans' P50/P80/P90 side by side, on the same data |
 | [`score`](#score) | Score a recorded forecast, or show how your forecasts held up |
+| [`remaining`](#remaining) | Cut a recorded forecast at the time already elapsed; records nothing |
 | [`turns`](#turns) | Measure how long you wait between agent turns, kept local |
 | [`backtest`](#backtest) | Evaluate on held-out runs and write the published report |
 | [`share`](#share) | Preview your rows, or write a file to contribute |
@@ -177,7 +178,7 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--seed` | `20261107` | Random seed. The same plan, data and seed give the same result. |
 | `--json` | off | Print the result as JSON instead of text. |
 | `--turns FILE` | `~/.agentpace/turns.jsonl` | Waits measured by `agentpace turns`, for the human part line. The file must exist when given. |
-| `--record` | off | Keep this forecast in `~/.agentpace/forecasts.jsonl`, to score later. |
+| `--record` | off | Keep this forecast in `~/.agentpace/forecasts.jsonl`, to score later. The record also holds `totals`, the 1st to 99th percentiles of the simulated plan totals to 0.1 s, which `remaining` cuts; they are not printed, and `--json` does not carry them. |
 | `--quoted TEXT` | none | A timeline someone already gave, such as `"3 weeks"`. Shown beside the range as quoted, and stored with the forecast when `--record` is given. |
 | `--review-capacity TEXT` | none | Your own review capacity, such as `"4 PRs a day"`. Shown verbatim on its own line under the human part line, as stated by you: not measured and never applied to the range. Nothing is parsed or computed from it. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Stored with the forecast when `--record` is given. |
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
@@ -420,6 +421,39 @@ or when it was recorded at a cap other than the default:
 ```text
 note: runs.jsonl was filled with a 600 s idle cap, so this session's span is on that clock, which may not be the forecast's.
 ```
+
+## remaining
+
+```text
+agentpace remaining ID (--session REF | --elapsed DURATION)
+```
+
+Cuts a recorded forecast at the time already elapsed, and prints what is left of it. With p the share of the forecast's simulated plan totals at or under the time elapsed, the time remaining at each level q is the forecast's quantile at p + q(1 - p), minus the time elapsed, by linear interpolation between the 99 points `estimate --record` kept (`totals`); below the 1st percentile, the share is interpolated from the point (0 s, share 0). Nothing is fitted and nothing is drawn: this is the recorded forecast, cut, not a new forecast, and it has no backtest of its own. The time elapsed never reaches `estimate`, a recorded forecast, a score, the backtest or a published number, and `remaining` writes nothing: the ledger is only read.
+
+Give exactly one of:
+
+| Option | Meaning |
+|---|---|
+| `--session REF` | A session, or any run reference from `runs` (its session is used). The time elapsed is the span of that session's completed local runs so far, on its own clock: finished agent runs plus the gaps between them, each gap up to the idle cap. Runs still going are not in it. One completed run is enough. The session must have started after the forecast was issued, proven as `score` proves it, from the earliest cached start, and it is refused, as `score` refuses it, when it has no completed runs (`` that session has no completed local runs; run `agentpace ingest` ``), ran before the forecast was issued (`that session ran before the forecast was issued, so the forecast cannot be cut at it`), started before it (`that session started before the forecast was issued`), or has no cached start to prove it began after the forecast (`cannot verify this session started after the forecast; use --elapsed to give your own figure`). |
+| `--elapsed DURATION` | Your own figure, such as `"2h"` or `"45 min"`: a number and one of `min`, `h`, `d`, `w`, `mo`, or their long forms, as for `score --actual`. |
+
+agentpace never picks the session: you name it, as for `score`. stdout:
+
+```text
+Forecast 1a2b3c4d: P50 1.7 h, P80 4.0 h, P90 6.2 h
+Elapsed: 2.1 h (that session's span so far on its own clock: finished agent runs plus the gaps between them, each gap up to the idle cap)
+Elapsed is past: P50 yes, P80 no, P90 no
+Time remaining, given the time elapsed: P50 48 min, P80 2.6 h, P90 4.4 h (37% of the forecast's simulations ran longer than the time elapsed)
+This is the recorded forecast cut at the time elapsed, not a new forecast: nothing was fitted to this session, and this line has no backtest of its own. Runs still going are not in the time elapsed. Nothing was recorded.
+```
+
+With `--elapsed`, the second line reads `(given by you)` and the sentence on runs still going is left out. A level past the forecast's 99th percentile prints `beyond the forecast's 99th percentile` for its value. When the time elapsed is itself past that point, the fourth line reads:
+
+```text
+The time elapsed is past the forecast's 99th percentile (15.6 h), the last point it recorded, so the forecast says nothing about what remains.
+```
+
+It exits 2, with the ledger unchanged, for a forecast an older agentpace recorded, which holds no `totals`: `that forecast holds no simulated totals to cut (an older agentpace recorded it); record the plan again with --revises`. Such a forecast still scores as before. It also exits 2 for a plan of one task: `a plan of one task is one agent run, compared with its task row; the time remaining is given for plan totals only`. stderr, with `--session`: the same idle-cap note as `score --session`, when your store's cap was never recorded or is not the default.
 
 ## turns
 
