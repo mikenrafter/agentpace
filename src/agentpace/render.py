@@ -5,10 +5,12 @@ from __future__ import annotations
 import dataclasses
 import json
 from collections.abc import Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from agentpace import forecasts
-from agentpace.estimate import HumanPart, PlanRange
+from agentpace.estimate import MIN_ROWS, HumanPart, PlanRange
+from agentpace.tokens import TokenRange
 
 HUMAN_PART = "Human part (review, testing, decisions, waiting between agent turns)"
 CLOCK_NOTE = (
@@ -174,12 +176,101 @@ def plan_dict(plan: PlanRange) -> dict[str, Any]:
     return data
 
 
-def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
-    """The JSON form. `idle_cap`, when given, is added as one top-level key of that name."""
+def plan_json(
+    plan: PlanRange, idle_cap: dict[str, Any] | None = None, tokens: TokenPart | None = None
+) -> str:
+    """The JSON form. `idle_cap`, when given, is added as one top-level key of that name, and
+    `tokens`, given only with `--tokens`, as the last key."""
     data = plan_dict(plan)
     if idle_cap is not None:
         data["idle_cap"] = idle_cap
+    if tokens is not None:
+        data["tokens"] = tokens_dict(tokens)
     return json.dumps(data, indent=2)
+
+
+@dataclasses.dataclass(frozen=True)
+class TokenPart:
+    """What `estimate --tokens` adds after everything else: a range, or why none is given."""
+
+    found: TokenRange | None = None
+    mixed: tuple[str, ...] = ()  # tasks the guard withheld the range for, in plan order
+    recorded: int = 0  # completed runs with a token count, when too few to fit
+    same_cells: bool = True  # False when the durations used another method or size
+
+
+def token_count(value: float) -> str:
+    """Two significant figures, rounded half up, then a unit: 950, 9.5k, 95k, 950k, 9.5M, 9.5B.
+    The unit follows the rounded value, so 999,500 prints 1.0M, never 1000k; B is the largest
+    unit, so a trillion prints 1000B. Kept apart from `duration`, whose rules are its own."""
+    if not value > 0:
+        return "0"
+    exact = Decimal(value)
+    rounded = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 1), rounding=ROUND_HALF_UP)
+    shown, unit = rounded, ""
+    for power, name in ((9, "B"), (6, "M"), (3, "k")):
+        if rounded >= Decimal(1).scaleb(power):
+            shown, unit = rounded.scaleb(-power), name
+            break
+    places = max(0, 1 - shown.adjusted())
+    return f"{shown:.{places}f}{unit}"
+
+
+TOKENS_COUNTED = (
+    "(input plus output tokens as each harness's reader counted them; the readers differ on "
+    "cached input, so counts from different harnesses do not compare)"
+)
+TOKENS_NOT_A_COST = (
+    "Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the "
+    "published backtest report, under Tokens, before planning on the P80."
+)
+
+
+def tokens_text(part: TokenPart) -> str:
+    """The token lines, printed last and only with `--tokens`, after one empty line."""
+    found = part.found
+    if found is None and part.mixed:
+        *first, last = part.mixed
+        ids = f"{', '.join(first)} and {last}" if first else last
+        lines = [
+            f"Tokens for the plan: not given. {ids} fall in cells with too few "
+            "runs, and the broader runs of that kind come from harnesses whose readers count "
+            "cached input differently, so a range would mix two counts."
+        ]
+    elif found is None:
+        lines = [
+            f"Tokens for the plan: not given. The rows hold "
+            f"{count(part.recorded, 'completed run')} with a token count, too few for a range: "
+            f"it needs at least {MIN_ROWS}."
+        ]
+    else:
+        source = (
+            "From the same cells as the durations above"
+            if part.same_cells
+            else "From kind x risk x model cells by the shrunk method, as every token range is"
+        )
+        lines = [
+            f"Tokens for the plan: P50 {token_count(found.p50)}, P80 {token_count(found.p80)}, "
+            f"P90 {token_count(found.p90)} {TOKENS_COUNTED}",
+            f"{source}, on {count(found.runs, 'completed run')} from {found.first_week} to "
+            f"{found.last_week}. {TOKENS_NOT_A_COST}",
+        ]
+    return "\n".join(["", *lines])
+
+
+def tokens_dict(part: TokenPart) -> dict[str, Any] | None:
+    """The `tokens` JSON value: `None` when no range is given."""
+    found = part.found
+    if found is None:
+        return None
+    return {
+        "p50": found.p50,
+        "p80": found.p80,
+        "p90": found.p90,
+        "runs": found.runs,
+        "first_week": found.first_week,
+        "last_week": found.last_week,
+    }
 
 
 PLAN_HINT = (
