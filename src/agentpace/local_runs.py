@@ -166,6 +166,8 @@ def ledger_row(r):
         brief=brief_path.read_text()
     row=make_row(brief=brief,cwd=r.get('cwd'),base=meta.get('base'),start=r['started_at'], end=r['ended_at'], model=meta.get('model',''), kind=meta.get('kind') or task_kind(r['label']), project=r.get('cwd',''), session=r.get('session_id',''), expect_s=r.get('expect_s'), machine_s=float(meta.get('machine_s',0)), source='vigil-ledger')
     row['id']=identity((r['hold'],r['label'],row['start']))
+    if meta.get('run'):
+        row['link']={'run':str(meta['run'])}
     return row
 
 

@@ -18,6 +18,7 @@ from agentpace import (
     claims,
     clock,
     estimate,
+    exclusions,
     forecasts,
     ingest,
     paths,
@@ -197,25 +198,35 @@ def _cannot_tell_last(count: int) -> str:
 
 
 def cmd_runs(args: argparse.Namespace) -> int:
-    rows = _local_rows()
+    from datetime import datetime, timezone
+
+    from agentpace import learn
+    rows = exclusions.apply(_local_rows() + learn.read_store(paths.state_dir()))
     if not rows:
         raise ValueError("no local rows yet; run `agentpace ingest` first")
     starts = _cached_starts()
 
     def order(row: schema.Row) -> tuple[str, int, float, str, int]:
-        # Within a week, sessions without a cached start come first, so --last N keeps the
-        # sessions known to be recent.
+        if "batch" not in row:
+            end = row["end"]
+            week = datetime.fromtimestamp(end, timezone.utc).strftime("%G-W%V")
+            return (week, 1, end, row["id"], 0)
+        # Unknown session starts sort first within their week, preserving the legacy listing.
         start = starts.get(row["batch"])
-        known = 0 if start is None else 1
-        return (row["week"], known, start or 0.0, row["batch"], row["offset_s"])
+        return (row["week"], int(start is not None), start or 0.0, row["batch"], row["offset_s"])
 
     listed = sorted(rows, key=order)[-args.last :]
     for row in listed:
-        print(
-            f"{ingest.run_ref(row)}  {row['week']}  {row['model']:<20} {row['task_kind']:<10}"
-            f"{row['risk']:<7}{row['size']:<3} {row['duration_s']:>6}s  {row['outcome']}"
-        )
-    unknown = {row["batch"] for row in listed if row["batch"] not in starts}
+        marker = f"  excluded: {row['exclusion_reason']}" if row.get("exclusion_reason") else ""
+        if "batch" not in row:
+            print(f"{row['id']}  {row.get('model', 'unknown')}  "
+                  f"{row.get('kind', 'unknown')}  {row.get('actual_s')}s{marker}")
+        else:
+            print(
+                f"{ingest.run_ref(row)}  {row['week']}  {row['model']:<20} {row['task_kind']:<10}"
+                f"{row['risk']:<7}{row['size']:<3} {row['duration_s']:>6}s  {row['outcome']}{marker}"
+            )
+    unknown = {row["batch"] for row in listed if "batch" in row and row["batch"] not in starts}
     if unknown:
         print(_no_chronology(len(unknown)), file=sys.stderr)
     return 0
@@ -263,6 +274,29 @@ def _label_store(store: Path, args: argparse.Namespace) -> tuple[str, schema.Row
 
 
 def cmd_label(args: argparse.Namespace) -> int:
+    if args.exclude is not None or args.include:
+        from agentpace import learn
+        if args.kind is not None or args.risk is not None:
+            raise ValueError('use --exclude/--include separately from --kind/--risk')
+        rows = _local_rows() + learn.read_store(paths.state_dir())
+        ref = args.ref
+        if ref == 'last':
+            legacy = _local_rows()
+            observed = [r for r in rows if 'id' in r and 'end' in r]
+            latest = max(observed, key=lambda r: (r['end'], r['id'])) if observed else None
+            if legacy:
+                starts = _cached_starts()
+                ref = _last_ref(legacy, starts)
+                chosen = next(r for r in legacy if ingest.run_ref(r) == ref)
+                if latest and latest['end'] > starts[chosen['batch']] + chosen['offset_s'] + chosen['duration_s']:
+                    ref = latest['id']
+            elif latest:
+                ref = latest['id']
+            else:
+                raise ValueError('no local runs yet')
+        exclusions.update(ref, None if args.include else args.exclude, rows)
+        print(f"{ref}: included" if args.include else f"{ref}: excluded: {args.exclude.strip()}")
+        return 0
     if args.kind is None and args.risk is None:
         raise ValueError("give --kind, --risk or both")
     store = paths.local_runs()
@@ -673,7 +707,7 @@ def build_parser() -> argparse.ArgumentParser:
     from agentpace import deliverable
 
     deliverable.add_command(commands)
-    from agentpace import calibration, learn, plan_state, machine_timings, usage_gap
+    from agentpace import calibration, learn, machine_timings, plan_state, usage_gap
 
     plan_state.add_commands(commands)
     machine_timings.add_commands(commands)
@@ -709,10 +743,13 @@ def build_parser() -> argparse.ArgumentParser:
     runs_cmd.add_argument("--last", type=int, default=20, help="how many (default: %(default)s)")
     runs_cmd.set_defaults(handler=cmd_runs)
 
-    label_cmd = commands.add_parser("label", help="correct the kind or risk of one run")
-    label_cmd.add_argument("ref", help="a reference from `agentpace runs`, or 'last'")
+    label_cmd = commands.add_parser("label", help="correct labels or exclude/include a run from learning")
+    label_cmd.add_argument("ref", help="a reference from `agentpace runs`, 'last', or a T3 taskId (even before completion)")
     label_cmd.add_argument("--kind", choices=schema.enum("task_kind"))
     label_cmd.add_argument("--risk", choices=schema.enum("risk"))
+    exclusion = label_cmd.add_mutually_exclusive_group()
+    exclusion.add_argument('--exclude', metavar='REASON', help='durably exclude from learning; stored in state-dir overrides.json')
+    exclusion.add_argument('--include', action='store_true', help='remove owner exclusion; retain source censoring')
     label_cmd.set_defaults(handler=cmd_label)
 
     estimate_cmd = commands.add_parser("estimate", help="P50/P80/P90 for a plan of tasks")

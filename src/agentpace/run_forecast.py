@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import math
 import statistics
+
+from agentpace import exclusions
 from agentpace import local_runs as lr
 
 
 def context(query, history):
-    previous=[r for r in history if max(r['end'],r.get('run_end',r['end']))<query.get('prediction_at',query['start']) and r.get('censor_reason','none')=='none']
+    previous=[r for r in exclusions.usable(history) if max(r['end'],r.get('run_end',r['end']))<query.get('prediction_at',query['start']) and r.get('censor_reason','none')=='none']
     project=sorted((r for r in previous if r['project']==query['project']),key=lambda r:r['end'])
     session=[r for r in previous if r['session']==query['session'] and r.get('expect_s')]
     return dict(project_count=len(project),unfamiliar=int(not project),recent_s=statistics.median(r['actual_s'] for r in project[-10:]) if project else 0,prior_ratio=statistics.median(r['actual_s']/r['expect_s'] for r in session[-5:]) if session else 0,prior_count=len(session))
@@ -35,7 +37,7 @@ def distribution(train,query,mode='reference',drop=()):
         if 'reference' in model:
             return distribution(model['reference'],query,'reference',model['drop'])
         return qt.samples(model,query)
-    usable=[r for r in train if r.get('censor_reason','none')=='none' and r['actual_s']>0]
+    usable=[r for r in exclusions.usable(train) if r.get('censor_reason','none')=='none' and r['actual_s']>0]
     if not usable:
         raise ValueError('no uncensored completed reference runs')
     if mode=='ridge':

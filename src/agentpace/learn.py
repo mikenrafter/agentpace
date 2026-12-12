@@ -49,10 +49,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from agentpace import exclusions, paths, run_labels, t3_history
 from agentpace import local_runs as lr
-from agentpace import paths
-from agentpace import run_labels
-from agentpace import t3_history
 from agentpace import usage_gap as ug
 
 STORE_SCHEMA = 4
@@ -676,7 +674,7 @@ def reference_rows(state: Path, *, after: float) -> list[dict[str, Any]]:
     double-counts it."""
     return [
         r
-        for r in collapse(read_store(state))
+        for r in collapse(exclusions.usable(read_store(state), state))
         if r["end"] > after and r.get("censor_reason", "none") == "none" and r["source"] in RUN_LEVEL_SOURCES and is_sample(r)
     ]
 

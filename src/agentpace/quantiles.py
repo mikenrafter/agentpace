@@ -4,10 +4,11 @@ Each quantile has its own intercept and leaf quantile updates in seconds.
 Candidate settings are selected only on earlier validation rows by experiments.
 """
 from __future__ import annotations
-from agentpace import paths
 
 import math
 from collections import Counter
+
+from agentpace import exclusions, paths
 from agentpace import local_runs as lr
 
 GROUPS={'scope':('items','files','phases','words','brief_known'), 'git':('code_lines','age_days','churn','git_known'), 'contention':('active_runs','queue_wait_s'), 'human':('human_minutes','human_known')}
@@ -44,7 +45,7 @@ def order_quantile(ordered,q):
 
 
 def fit(rows,rounds=60,rate=.15,min_leaf=25,drop=(),log_target=False,delegate_weight=1):
-    rows=[r for r in rows if r.get('censor_reason','none')=='none' and r.get('actual_s',0)>0]
+    rows=[r for r in exclusions.usable(rows) if r.get('censor_reason','none')=='none' and r.get('actual_s',0)>0]
     if len(rows)<10: raise ValueError('need at least ten completed runs for quantile fitting')
     vectors=[features(r,drop) for r in rows];keys=sorted(set().union(*(v.keys() for v in vectors)))
     y=[math.log(r['actual_s']) if log_target else r['actual_s'] for r in rows]
@@ -129,6 +130,7 @@ def samples(model,row,count=100):
 def annotate(row,brief='',*,delegated=True,ordinal=1,effort='unknown',active_runs=None,human_minutes=None):
     """The live CLI/plan counterpart of T3's derived brief features."""
     import re
+
     from agentpace import t3_history
     words=re.findall(r'\w+',brief.casefold())
     row=dict(row,features=dict(row['features']),hints={word:words.count(word) for word in WORDS},delegated=delegated,ordinal=ordinal,effort=effort,provider='codex' if row['model'] in ('sol','codex') else 'claudeAgent')

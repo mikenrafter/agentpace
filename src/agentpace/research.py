@@ -1,4 +1,5 @@
 """Execution identity and explicit limits of research-duration forecasts."""
+from agentpace import exclusions
 from agentpace import run_forecast as rf
 
 
@@ -16,7 +17,7 @@ def deduplicate(rows):
 
 
 def history(rows):
-    measured=deduplicate([r for r in rows if r.get('kind')=='research' and r.get('censor_reason','none')=='none' and r.get('actual_s',0)>0])
+    measured=deduplicate([r for r in exclusions.usable(rows) if r.get('kind')=='research' and r.get('censor_reason','none')=='none' and r.get('actual_s',0)>0])
     if not measured:return dict(n=0,p50=None,p90=None)
     return dict(n=len(measured),**{k:v for k,v in rf.forecast([(r['actual_s'],1) for r in measured]).items() if k in ('p50','p90')})
 

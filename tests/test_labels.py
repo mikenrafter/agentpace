@@ -17,7 +17,7 @@ class LabelCommand(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": folder.name})
+        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": folder.name, "AGENTPACE_STATE": str(Path(folder.name) / "state")})
         patch.start()
         self.addCleanup(patch.stop)
         self.home = Path(folder.name)
@@ -123,7 +123,7 @@ class Chronology(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": folder.name})
+        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": folder.name, "AGENTPACE_STATE": str(Path(folder.name) / "state")})
         patch.start()
         self.addCleanup(patch.stop)
         self.secret = pseudonym.load_secret(paths.home())

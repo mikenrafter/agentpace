@@ -35,9 +35,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from agentpace import learn
+from agentpace import exclusions, learn, paths, render
 from agentpace import local_runs as lr
-from agentpace import paths, render
 
 QUANTILES = (("p50", 0.5), ("p80", 0.8), ("p90", 0.9))
 # Thresholds for flags. They are reading aids, not rules: the weekly reader decides what matters.
@@ -79,9 +78,9 @@ def _reference_estimate(row: Mapping[str, Any]) -> float:
     raise ValueError("row has no estimate")
 
 
-def stats(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def stats(rows: Sequence[Mapping[str, Any]], *, state: Path | None = None) -> dict[str, Any]:
     """Error of estimates against actuals for one population of collapsed rows."""
-    scored = [r for r in rows if _scored(r)]
+    scored = [r for r in exclusions.usable(rows, state) if _scored(r)]
     estimated = [r for r in scored if _estimated(r)]
     coverage: dict[str, dict[str, Any]] = {}
     for name, _ in QUANTILES:
@@ -146,9 +145,10 @@ def calibrate(
     now: float,
     window_s: float,
     top: int = DEFAULT_TOP,
+    state: Path | None = None,
 ) -> dict[str, Any]:
     """The calibration report for runs finished in `(now - window_s, now]` against earlier ones."""
-    collapsed = learn.collapse(observations)
+    collapsed = learn.collapse([r for r in exclusions.apply(observations, state) if not r.get("exclusion_reason")])
     boundary = now - window_s
     window_all = [r for r in collapsed if boundary < r["end"] <= now]
     # Only agent-run samples are grouped, scored and labelled; other roles are counted by category,
@@ -167,7 +167,7 @@ def calibrate(
     this_groups, earlier_groups = keyed(in_window), keyed(earlier)
     groups = []
     for model, kind in sorted(this_groups, key=lambda k: (k[0], k[1] != "*", k[1])):
-        this, previous = stats(this_groups[(model, kind)]), stats(earlier_groups.get((model, kind), []))
+        this, previous = stats(this_groups[(model, kind)], state=state), stats(earlier_groups.get((model, kind), []), state=state)
         groups.append({"model": model, "kind": kind, "this": this, "previous": previous, "flags": _flags(this, previous)})
 
     history: dict[tuple[str, str], list[Mapping[str, Any]]] = keyed(rows)
@@ -428,7 +428,7 @@ def cmd_calibration(args: Any) -> int:
     if args.top < 1:
         raise ValueError(f"--top must be at least 1: {args.top}")
     state = Path(args.state) if args.state else paths.state_dir()
-    report = calibrate(learn.read_store(state), now=now, window_s=window_s, top=args.top)
+    report = calibrate(learn.read_store(state), now=now, window_s=window_s, top=args.top, state=state)
     text = json.dumps(report, indent=2) + "\n" if args.json else render_markdown(report)
     if args.out:
         target = Path(args.out)

@@ -38,7 +38,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentpace import classify
+from agentpace import classify, exclusions
 from agentpace.schema import Row
 
 QUANTILES = (0.5, 0.8, 0.9)
@@ -432,7 +432,7 @@ def _throughput(rows: Sequence[Row]) -> list[ThroughputBucket]:
 
 
 def _usable(rows: Iterable[Row]) -> list[Row]:
-    return [row for row in rows if row["outcome"] == "completed" and row["duration_s"] > 0]
+    return [row for row in exclusions.usable(rows) if row["outcome"] == "completed" and row["duration_s"] > 0]
 
 
 def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = False) -> Model:

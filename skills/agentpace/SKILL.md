@@ -175,3 +175,12 @@ update the plan as it completes. Done/removed research does not make the
 remaining timeline unbounded. Preserve the warning when relaying the ETA;
 never silently convert it into a confident deadline. vigil's P80 integer is
 still an overdue alarm, not a research commitment.
+
+## Exclude an owner-identified outlier
+
+Use `agentpace label <ref> --exclude "<reason>"` to keep a run visible while
+omitting it from learning, fitting, and calibration. `<ref>` accepts a handle
+from `agentpace runs`, `last`, or a T3 taskId before completion.
+`agentpace label <ref> --include` removes that owner exclusion without clearing
+source censoring. Overrides live in `AGENTPACE_STATE/overrides.json` (the normal
+state directory by default), independently of replayed observation stores.
