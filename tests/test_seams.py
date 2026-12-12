@@ -1,12 +1,21 @@
-"""The two seams in `estimate`: `simulate` and `cell_distribution` give the same numbers as the
-functions they sit under, at fixed seeds, and leave the random stream where those leave it."""
+"""The two seams in `estimate`, `simulate` and `cell_distribution`.
 
+`estimate` and `cell_quantiles` now call them, so comparing the two paths shows only that each
+reads its numbers from its seam. What pins the seams themselves is the frozen method's generated
+literals, imported here and checked against the seams directly: an extra or reordered random call
+inside either seam moves them.
+"""
+
+import math
 import random
 import unittest
 
 from agentpace import estimate as est
 from agentpace.estimate import Task
 from tests.synthetic import dataset
+from tests.test_frozen_method import CELL_QUANTILES, REL, plan_tasks, rows
+from tests.test_frozen_method import PLAN as FROZEN_PLAN
+from tests.test_frozen_method import QUERIES as FROZEN_QUERIES
 
 PLAN = [
     Task("a", "feature"),
@@ -68,8 +77,9 @@ class CellDistribution(unittest.TestCase):
                         tuple(est.quantile(values, q) for q in est.QUANTILES),
                     )
 
-    def test_same_random_calls_in_the_same_order(self):
-        # The backtest shares one stream across many cells: both paths must leave it in one state.
+    def test_both_paths_leave_a_shared_stream_in_one_state(self):
+        # The backtest shares one stream across many cells. `cell_quantiles` reads from
+        # `cell_distribution`, so this shows they agree; the frozen literals below pin the draws.
         via_distribution = random.Random(5)
         via_quantiles = random.Random(5)
         for query in QUERIES:
@@ -79,6 +89,34 @@ class CellDistribution(unittest.TestCase):
                 tuple(est.quantile(values, q) for q in est.QUANTILES),
             )
         self.assertEqual(via_distribution.getstate(), via_quantiles.getstate())
+
+
+class FrozenLiterals(unittest.TestCase):
+    """The seams against `tests/test_frozen_method.py`'s literals, with its fit, draws and seeds."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.model = est.fit(rows(), method=est.DEFAULT_METHOD)
+
+    def assertClose(self, actual, expected):
+        self.assertTrue(
+            math.isclose(actual, expected, rel_tol=REL, abs_tol=0.0),
+            f"{actual!r} != {expected!r}",
+        )
+
+    def test_cell_distribution_gives_the_frozen_cell_quantiles(self):
+        for name, query in FROZEN_QUERIES.items():
+            with self.subTest(query=name):
+                values = est.cell_distribution(self.model, query, 2000, random.Random(1))
+                actual = tuple(est.quantile(values, q) for q in est.QUANTILES)
+                for value, expected in zip(actual, CELL_QUANTILES[name], strict=True):
+                    self.assertClose(value, expected)
+
+    def test_simulate_totals_give_the_frozen_plan(self):
+        _, totals = est.simulate(self.model, plan_tasks(), 2, 2000, 5)
+        actual = tuple(est.quantile(totals, q) for q in est.QUANTILES)
+        for value, expected in zip(actual, FROZEN_PLAN, strict=True):
+            self.assertClose(value, expected)
 
 
 if __name__ == "__main__":
