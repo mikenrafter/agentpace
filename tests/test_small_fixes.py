@@ -203,7 +203,42 @@ class RowsLineCommand(unittest.TestCase):
         self.assertIn("Rows: completed runs from 2026-W01 to 2026-W06.\n", second)
 
 
-class P90Bound(unittest.TestCase):
+class CompareSameTasks(unittest.TestCase):
+    """A model written as a dated id names the same tasks as its family, so `compare` gives the
+    gap sentence it gives for the canonical plan, never the one for different tasks."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": str(self.root / "home")})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def write(self, name, **changes):
+        document = {**json.loads((REPO / "examples" / "plan.json").read_text(encoding="utf-8"))}
+        document.update(changes)
+        path = self.root / name
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return str(path)
+
+    def comparison(self, a, b):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["compare", a, b, "--draws", "1000"])
+        self.assertEqual(code, 0, err.getvalue())
+        return out.getvalue().rsplit("Plan totals on the session clock, side by side:", 1)[1]
+
+    def test_a_dated_id_gives_the_canonical_gap_sentence(self):
+        base = self.write("a.json")
+        canonical = self.comparison(base, self.write("b.json", agent_cap=4))
+        dated = self.comparison(
+            base, self.write("c.json", agent_cap=4, model="claude-opus-5-5-20261001")
+        )
+        self.assertEqual(dated, canonical)
+        self.assertNotIn(render.TASKS_DIFFER, dated)
+        self.assertIn(render.DIFFERENT_SESSIONS, dated)
+
     def test_no_run_left_out_leaves_the_mark_where_it_is(self):
         self.assertEqual(claims.bound_level(100, 0), 0.9)
 
