@@ -335,18 +335,22 @@ def check_session(
 
 
 def proven_span(
-    forecast: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], first_start: float | None
+    forecast: Mapping[str, Any],
+    rows: Sequence[Mapping[str, Any]],
+    first_start: float | None,
+    *,
+    too_early: str = "so it cannot score it",
+    unproven: str = "use --actual to attest it",
 ) -> int:
     """The span of a named session's completed runs on its own clock, once it is proven to have
     started after the forecast was issued, or a refusal. `score` and `remaining` both read a
-    session through this one proof: its weeks, and its earliest cached start."""
+    session through this one proof: its weeks, and its earliest cached start. `too_early` and
+    `unproven` end two refusals with what the calling command can do; the defaults are `score`'s."""
     issued = parse_issued(forecast["issued_at"])
     if min(row["week"] for row in rows) < iso_week_of(issued):
-        raise ScoreRefused("that session ran before the forecast was issued, so it cannot score it")
+        raise ScoreRefused(f"that session ran before the forecast was issued, {too_early}")
     if first_start is None:
-        raise ScoreRefused(
-            "cannot verify this session started after the forecast; use --actual to attest it"
-        )
+        raise ScoreRefused(f"cannot verify this session started after the forecast; {unproven}")
     if first_start < issued:
         raise ScoreRefused("that session started before the forecast was issued")
     return session_span(rows)
@@ -462,11 +466,17 @@ def stored_totals(forecast: Mapping[str, Any]) -> list[float] | None:
     totals = forecast.get("totals")
     if not isinstance(totals, list) or len(totals) != len(PERCENTILES):
         return None
-    if not all(_number(value) and math.isfinite(value) and value >= 0 for value in totals):
+    if not all(_number(value) for value in totals):
         return None
-    if any(later < earlier for earlier, later in itertools.pairwise(totals)):
+    try:
+        grid = [float(value) for value in totals]
+    except OverflowError:  # an integer too large for a float
         return None
-    return [float(value) for value in totals]
+    if not all(math.isfinite(value) and value >= 0 for value in grid):
+        return None
+    if any(later < earlier for earlier, later in itertools.pairwise(grid)):
+        return None
+    return grid
 
 
 def cuttable(forecast: Mapping[str, Any]) -> list[float]:
@@ -483,10 +493,17 @@ def session_elapsed(
     forecast: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], first_start: float | None
 ) -> int:
     """The time elapsed in a session the user named: its completed runs' span on its own clock,
-    with the proof and refusals of a session score. One completed run is enough here."""
+    with the proof of a session score, and its refusals ending in what `remaining` can do. One
+    completed run is enough here."""
     if not rows:
         raise ScoreRefused(NO_RUNS)
-    return proven_span(forecast, rows, first_start)
+    return proven_span(
+        forecast,
+        rows,
+        first_start,
+        too_early="so the forecast cannot be cut at it",
+        unproven="use --elapsed to give your own figure",
+    )
 
 
 def share_at_or_under(grid: Sequence[float], elapsed_s: float) -> float:
