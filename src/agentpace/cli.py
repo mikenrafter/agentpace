@@ -30,6 +30,7 @@ from agentpace import (
     schema,
     share,
     site,
+    tokens,
     turns,
     validate,
 )
@@ -392,6 +393,24 @@ def _revised_forecast(ref: str) -> str:
     return ref
 
 
+def _token_part(
+    rows: Sequence[schema.Row], tasks: Sequence[estimate.Task], args: argparse.Namespace
+) -> render.TokenPart:
+    """What `--tokens` adds: the token range, or why none is given. Its own fit and its own random
+    stream, so the duration range is the same with or without the flag."""
+    recorded = sum(1 for row in rows if tokens.recorded(row))
+    if recorded < estimate.MIN_ROWS:
+        return render.TokenPart(recorded=recorded)
+    model = tokens.fit(rows)
+    mixed = tokens.mixed_counts(model, rows, tasks)
+    if mixed:
+        return render.TokenPart(mixed=tuple(mixed))
+    return render.TokenPart(
+        found=tokens.range_from(model, tasks, args.seed, args.draws),
+        same_cells=args.method == tokens.METHOD and not args.use_size,
+    )
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     # `--plan` would otherwise stand for `--plan-name` and store a file path as the name.
     if args.plan_flag is not None:
@@ -429,10 +448,13 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
     mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
+    token_part = _token_part(rows, tasks, args) if args.tokens else None
     if args.json:
-        print(render.plan_json(plan, caps.as_dict() if caps.shown else None, mine))
+        print(render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part))
     else:
         print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
+        if token_part is not None:
+            print(render.tokens_text(token_part))
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -981,6 +1003,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="the id of a recorded forecast this one revises; the original is kept as it was; "
         "needs --record",
+    )
+    estimate_cmd.add_argument(
+        "--tokens",
+        action="store_true",
+        help="also print a token range for the plan, after its output: a second target, never a "
+        "duration, a cost or a share of a usage window",
     )
     # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
     estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)

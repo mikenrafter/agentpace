@@ -162,7 +162,7 @@ stdout: `labeled <ref>: <kind>, <risk> risk`.
 ## estimate
 
 ```text
-agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT]
+agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens]
 ```
 
 Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) and for the plan (its span on the session clock).
@@ -184,6 +184,7 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--review-capacity TEXT` | none | Your own review capacity, such as `"4 PRs a day"`. Shown verbatim on its own line under the human part line, as stated by you: not measured and never applied to the range. Nothing is parsed or computed from it. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Stored with the forecast when `--record` is given. |
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
 | `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
+| `--tokens` | off | Also print a token range for the plan, after the plan's output; see [Tokens](#tokens) below. A second target: never a duration, a cost or a share of a usage window. |
 
 `--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
 
@@ -236,6 +237,34 @@ Your own runs beside the seed's, by cell (medians of completed runs; the range a
 ```
 
 One line per distinct cell the plan names, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, `n=0` included. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+
+### Tokens
+
+With `--tokens`, two more lines print after the plan's output, past the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
+
+```text
+Tokens for the plan: P50 <tokens>, P80 <tokens>, P90 <tokens> (input plus output tokens as each harness's reader counted them; the readers differ on cached input, so counts from different harnesses do not compare)
+From the same cells as the durations above, on <N> completed runs from <week> to <week>. Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the published backtest report, under Tokens, before planning on the P80.
+```
+
+The range is the definition fixed before any token forecast was scored: the `shrunk` fit, unchanged, on the log of the tokens of completed runs that recorded a token count, with the plan's tokens summed over its tasks in each simulation, the shared session effect and cell shift included. It draws on a random stream of its own, so the durations print the same with or without `--tokens`, and the same plan, data and seed print the same token lines. Counts print to two significant figures, rounded half up, with `k` for thousands, `M` for millions and `B` for billions and beyond: `950`, `9.5k`, `95k`, `950k`, `1.2M`, `2.5B`. The unit follows the rounded count, so 999,500 prints `1.0M`. The second line counts the completed runs with a token count that the token fit learned from, and gives their first and last week, not those of the durations. The range is scored in the [backtest report](backtest.md), under Tokens, which also says how each harness's reader counts tokens.
+
+The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above.
+
+No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them. With one task, and with two or more (`a and b`, `a, b and c`):
+
+```text
+Tokens for the plan: not given. <id> falls in a cell with too few runs, and the broader runs it leans on come from harnesses whose readers count cached input differently, so a range would mix two counts.
+Tokens for the plan: not given. <ids> fall in cells with too few runs, and the broader runs they lean on come from harnesses whose readers count cached input differently, so a range would mix two counts.
+```
+
+When the rows hold fewer than 10 completed runs with a token count, one line takes the range's place and `tokens` in `--json` is `null`:
+
+```text
+Tokens for the plan: not given. The rows hold <N> completed runs with a token count, too few for a range: it needs at least 10.
+```
+
+Either way the rest of the output is unchanged and the command exits 0. `--record` stores nothing about tokens, and `compare`, `score` and `remaining` have no token range. `--tokens` works with `--example`; the example's own output is unchanged above the token lines. Since `--tokens` exists, `--t` no longer stands for `--turns`: it is ambiguous and exits 2; `--tu` still means `--turns`.
 
 ### Plan JSON
 
@@ -302,6 +331,8 @@ One JSON object. Every duration is in seconds, as a number.
 | `own_runs` | list | Present only when the block of your own runs is shown, under the same rule. One object per line of it, in plan order: `cell` (such as `feature x normal x claude-opus-5-5`), then `yours` and `seed`, each `{"n": <runs>, "median_s": <seconds>}`, with `median_s` `null` under 30 runs. Every other key is the same with or without it. |
 | `human` | object | The human part. `status` is `not measured` or `measured`, and `included_in_total` is always `false`: no allowance for the human part is added to the total (waits shorter than the idle cap sit inside the session clock already). When measured, it also holds `source`, `per_turn_p50`, `per_turn_p80`, `per_turn_p90` (seconds per human turn), `gaps` and `sessions`. With `--review-capacity`, it holds `review_capacity_stated`, your text as given, stripped. Keys without a value are left out. |
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
+| `tokens` | object or `null` | Present only with `--tokens`, after the plan's own keys: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
+| `tokens_withheld_for` | list of strings | Present only when `--tokens` withheld the range to avoid mixing two ways of counting tokens, directly after `tokens`: the task ids the `not given` line names, in plan order. Absent when a range prints and when the rows hold too few runs with a token count. |
 
 The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
 
