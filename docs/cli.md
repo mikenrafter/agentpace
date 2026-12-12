@@ -226,7 +226,7 @@ Rows: completed runs from <week> to <week>. Latest week by model in this plan: <
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
 
-**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's. When every local run is published, nothing prints.
+**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, nothing prints.
 
 ```text
 Your own runs beside the seed's, by cell (medians of completed runs; the range above pools both and is not adjusted by this):
