@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import statistics
 import tempfile
 import unittest
@@ -205,6 +206,45 @@ class WhenItShows(Scratch):
         out = self.run_cli("estimate", plan, *DRAWS)
         self.assertIn("  feature x normal x claude-opus-5-5: yours n=3,", out)
 
+    def test_use_risk_names_the_cell_at_the_risk_as_written(self):
+        self.store(mine(3, risk="high") + mine(2, tag="n"))
+        plan = self.write_plan(
+            "risky.json",
+            {"model": "claude-opus-5-5", "tasks": [{"id": "a", "kind": "feature", "risk": "high"}]},
+        )
+        self.assertIn(
+            "  feature x high x claude-opus-5-5: yours n=3,",
+            self.run_cli("estimate", plan, *DRAWS, "--use-risk"),
+        )
+        self.assertIn(
+            "  feature x normal x claude-opus-5-5: yours n=2,",
+            self.run_cli("estimate", plan, *DRAWS),
+        )
+        compared = self.run_cli("compare", plan, plan, *DRAWS, "--use-risk")
+        self.assertEqual(compared.count("  feature x high x claude-opus-5-5: yours n=3,"), 2)
+
+    def test_a_relabeled_published_run_counts_where_the_pool_puts_it(self):
+        # Five published feature runs relabeled bugfix in your store: the pool keeps your labels,
+        # so the block counts them on the seed's side under bugfix, as the task table does.
+        relabeled = [dict(r) for r in self.seed if r["task_kind"] == "feature"][:5]
+        for r in relabeled:
+            r["task_kind"] = "bugfix"
+        self.store(relabeled + mine(3))
+        out = self.estimate()
+        # A task row ends `<criticality>%  <cell> (n=<n>)`; a block line is `  <cell>: yours ...`.
+        table = dict((cell, int(n)) for cell, n in re.findall(r"(?m)%  (\S.*?) \(n=(\d+)\)$", out))
+        block = {
+            cell: [int(n) for n in re.findall(r"n=(\d+)", sides)]
+            for cell, sides in re.findall(r"(?m)^  (\S.*?): (yours .*)$", out)
+        }
+        feature = "feature x normal x claude-opus-5-5"
+        bugfix = "bugfix x normal x claude-opus-5-5"
+        self.assertEqual(block[feature][0], 3)
+        self.assertEqual(block[bugfix], [0, 10])
+        for cell in (feature, bugfix):
+            with self.subTest(cell=cell):
+                self.assertEqual(sum(block[cell]), table[cell])
+
     def test_a_task_with_no_model_is_its_kind_and_risk(self):
         self.store(mine(2) + mine(2, model="claude-sonnet-5-5", tag="s"))
         plan = self.write_plan("nomodel.json", {"tasks": [{"id": "a", "kind": "feature"}]})
@@ -264,10 +304,13 @@ class WhenItDoesNot(Scratch):
             "own_runs", json.loads(self.run_cli("estimate", "--example", *DRAWS, "--json"))
         )
 
-    def test_unpublished_is_decided_by_the_run_key(self):
-        local = [*self.seed[:3], *mine(2)]
-        self.assertEqual(own.unpublished(self.seed, local), local[3:])
-        self.assertEqual(own.beside([est.Task(id="a", kind="feature")], self.seed, self.seed), ())
+    def test_yours_is_decided_by_the_run_key(self):
+        keys = {schema.dedupe_key(r) for r in self.seed}
+        task = [est.Task(id="a", kind="feature", model="claude-opus-5-5")]
+        self.assertEqual(own.beside(task, self.seed, keys), ())
+        (cell,) = own.beside(task, [*self.seed, *mine(2)], keys)
+        self.assertEqual(cell.yours, own.Side(n=2, median_s=None))
+        self.assertEqual(cell.seed.n, len(completed(self.seed, "feature", "normal")))
 
 
 class NothingElseMoves(Scratch):
