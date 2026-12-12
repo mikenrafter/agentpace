@@ -228,6 +228,16 @@ Rows: completed runs from <week> to <week>. Latest week by model in this plan: <
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
 
+**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, nothing prints.
+
+```text
+Your own runs beside the seed's, by cell (medians of completed runs; the range above pools both and is not adjusted by this):
+  <cell>: yours <median> (n=<runs>), seed <median> (n=<runs>)
+  <cell>: yours n=<runs>, too few to show (need 30), seed <median> (n=<runs>)
+```
+
+One line per distinct cell the plan names, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, `n=0` included. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+
 ### Tokens
 
 With `--tokens`, two more lines print after the plan's output, past the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
@@ -317,6 +327,7 @@ One JSON object. Every duration is in seconds, as a number.
 | `warnings` | list of strings | Thin or unseen cells, ignored sizes, a written risk the estimate did not use, a model read as its family, an assumed parallelism. Pass them on. |
 | `rows_first_week`, `rows_last_week` | string | The earliest and latest ISO week, such as `2026-W49`, of the completed runs the estimate learned from, as on the `Rows:` line. |
 | `model_last_week` | object | One key per model the plan names, in plan order, as looked up: the latest ISO week holding a completed run of that model, or `null` when there is none. `{}` when the plan names no model. |
+| `own_runs` | list | Present only when the block of your own runs is shown, under the same rule. One object per line of it, in plan order: `cell` (such as `feature x normal x claude-opus-5-5`), then `yours` and `seed`, each `{"n": <runs>, "median_s": <seconds>}`, with `median_s` `null` under 30 runs. Every other key is the same with or without it. |
 | `human` | object | The human part. `status` is `not measured` or `measured`, and `included_in_total` is always `false`: no allowance for the human part is added to the total (waits shorter than the idle cap sit inside the session clock already). When measured, it also holds `source`, `per_turn_p50`, `per_turn_p80`, `per_turn_p90` (seconds per human turn), `gaps` and `sessions`. With `--review-capacity`, it holds `review_capacity_stated`, your text as given, stripped. Keys without a value are left out. |
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
 | `tokens` | object or `null` | Present only with `--tokens`, after the plan's own keys: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
@@ -344,7 +355,7 @@ Estimates two plans on the same rows and shows their totals side by side, for qu
 
 `compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`; each of them, like any unknown flag, exits 2. It reads no plan from stdin. The human part line comes from `~/.agentpace/turns.jsonl`, as in `estimate` without `--turns`. A plan `estimate` would refuse is refused with exit 2 before anything is printed, and the message names the side, such as `agentpace: plan B: no plan file at that path`.
 
-stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
+stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line, block of your own runs for its cells and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
 
 - `Plan totals on the session clock, side by side:`, then the P50, P80 and P90 of A and of B and the difference, B minus A, with `+` when B is longer. The difference is taken before rounding, so it can differ from the difference of the two rounded figures. A last row gives both `agent_cap` values.
 - One line per side: `agent_cap N: effective parallelism X, from S sessions`, the parallelism and session count of that side's `Effective parallelism` line. With no multi-run sessions to learn from, it reads `agent_cap N: effective parallelism not learned yet, from 0 sessions`.
@@ -408,7 +419,7 @@ The table is a scenario difference between two plans on the same data, not a pro
 
 These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences.
 
-With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` when it is shown. The comparison itself is text only.
+With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` and `own_runs` when they are shown. The comparison itself is text only.
 
 ## convert
 
