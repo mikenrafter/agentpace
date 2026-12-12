@@ -143,8 +143,14 @@ class Convert(unittest.TestCase):
 
     def test_a_missing_tag_is_refused(self):
         err = self.refused(tagged([task(1)], tag="feature-x"), "--kind", "feature")
-        self.assertIn("no tag named master", err)
+        self.assertEqual(err, "agentpace: no tag by that name in the file\n")
         self.refused(tagged([task(1)]), "--kind", "feature", "--tag", "nope")
+
+    def test_a_tag_is_never_echoed(self):
+        for document in (tagged([task(1)]), {"tasks": [task(1)]}):
+            with self.subTest(layout=list(document)):
+                err = self.refused(document, "--kind", "feature", "--tag", "a\nb TAG-ECHO")
+                self.assertNotIn("TAG-ECHO", err)
 
     def test_a_link_to_no_task_is_refused_by_count(self):
         err = self.refused(tagged([task(1, dependencies=[41, 42])]), "--kind", "feature")
@@ -179,7 +185,24 @@ class Convert(unittest.TestCase):
         self.assertIn("cycle", err)
 
     def test_nothing_left_is_refused(self):
-        self.refused(tagged([task(1, "done"), task(2, "cancelled")]), "--kind", "feature")
+        err = self.refused(tagged([task(1, "done"), task(2, "cancelled")]), "--kind", "feature")
+        self.assertIn("every task is marked done or cancelled", err)
+
+    def test_an_empty_list_is_refused_as_empty(self):
+        for document in (tagged([]), {"tasks": []}):
+            with self.subTest(layout=list(document)):
+                err = self.refused(document, "--kind", "feature")
+                self.assertEqual(err, "agentpace: the task list is empty: no task to estimate\n")
+
+    def test_a_dead_link_on_a_task_left_out_is_not_checked(self):
+        tasks = [task(1, "done", dependencies=[99]), task(2, "cancelled", dependencies=["7.1"])]
+        code, out, _ = self.convert(
+            tagged([*tasks, task(3, dependencies=[1, 2])]), "--kind", "docs"
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["tasks"], [{"id": "3", "kind": "docs"}])
+        err = self.refused(tagged([*tasks, task(3, dependencies=[98])]), "--kind", "feature")
+        self.assertIn("1 dependency link names no top-level task", err)
 
     def test_bad_fields_are_refused_by_position(self):
         for broken in (
@@ -198,6 +221,14 @@ class Convert(unittest.TestCase):
                 self.refused(document, "--kind", "feature")
         path = self.work / "bad.json"
         path.write_text(f"{{{MARKER}", encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
+        self.assertEqual((code, err.getvalue()), (2, "agentpace: the file is not valid JSON\n"))
+
+    def test_a_file_nested_past_the_recursion_limit_is_refused(self):
+        path = self.work / "deep.json"
+        path.write_text("[" * 100000 + "]" * 100000, encoding="utf-8")
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
