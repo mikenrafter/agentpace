@@ -171,6 +171,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace estimate <plan> --data ~/.agentpace/runs.jsonl` | The same, from your own ingested runs only |
 | `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine to score later, with any timeline someone already quoted |
 | `agentpace compare <plan-a> <plan-b>` | Two plans' P50, P80 and P90 side by side on the same data, with the difference: a scenario difference, not a proven saving |
+| `agentpace convert task-master tasks.json --kind feature` | Print a task-master task file as a plan for `estimate`, leaving out tasks marked done or cancelled. It reads ids, links and statuses only, never titles, and writes nothing |
 | `agentpace ingest [path]` | Read local agent history into rows |
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |

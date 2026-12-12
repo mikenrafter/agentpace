@@ -18,9 +18,11 @@ from agentpace import (
     backtest,
     claims,
     clock,
+    convert,
     estimate,
     forecasts,
     ingest,
+    own,
     paths,
     prs,
     pseudonym,
@@ -29,6 +31,7 @@ from agentpace import (
     schema,
     share,
     site,
+    tokens,
     turns,
     validate,
 )
@@ -314,6 +317,24 @@ def _dataset(sources: Sequence[str]) -> list[schema.Row]:
     return rows
 
 
+def _pool(sources: Sequence[str]) -> tuple[list[schema.Row], set[clock.Key]]:
+    """`_dataset`'s rows, and the run keys of the bundled seed's rows among them. With --data the
+    rows were chosen and no key is the seed's. The default pool is read here source by source, so
+    the seed is parsed once: the seed's rows, then your store's over them, one row per run key and
+    the last source winning, in key order, as `schema.read_dataset` pools them."""
+    if sources:
+        return _dataset(sources), set()
+    seed_dir, store = paths.seed_dir(), paths.local_runs()
+    seed = schema.read_dataset([seed_dir]) if seed_dir.exists() else []
+    merged = {schema.dedupe_key(row): row for row in seed}
+    seed_keys = set(merged)
+    if store.exists():
+        merged.update((schema.dedupe_key(row), row) for row in schema.read_dataset([store]))
+    if not merged:
+        raise ValueError("no runs found; run `agentpace ingest` or pass --data")
+    return [merged[key] for key in sorted(merged)], seed_keys
+
+
 def _plan_text(args: argparse.Namespace) -> str:
     if args.example and args.plan is not None:
         raise ValueError("give a plan or --example, not both")
@@ -373,6 +394,24 @@ def _revised_forecast(ref: str) -> str:
     return ref
 
 
+def _token_part(
+    rows: Sequence[schema.Row], tasks: Sequence[estimate.Task], args: argparse.Namespace
+) -> render.TokenPart:
+    """What `--tokens` adds: the token range, or why none is given. Its own fit and its own random
+    stream, so the duration range is the same with or without the flag."""
+    recorded = sum(1 for row in rows if tokens.recorded(row))
+    if recorded < estimate.MIN_ROWS:
+        return render.TokenPart(recorded=recorded)
+    model = tokens.fit(rows)
+    mixed = tokens.mixed_counts(model, rows, tasks)
+    if mixed:
+        return render.TokenPart(mixed=tuple(mixed))
+    return render.TokenPart(
+        found=tokens.range_from(model, tasks, args.seed, args.draws),
+        same_cells=args.method == tokens.METHOD and not args.use_size,
+    )
+
+
 def _pull_requests(args: argparse.Namespace) -> prs.Latency | None:
     """The user's own pull-request waits, from the file given with --prs; None without it. Read
     before anything is printed, so a refusal leaves stdout and the ledger untouched."""
@@ -403,7 +442,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     except json.JSONDecodeError:
         raise ValueError("the plan is not valid JSON") from None
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
     caps = clock.estimate_caps(args.data)
     # Only the default pool takes in rows unasked; rows passed with --data were chosen.
@@ -418,12 +457,18 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
     plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
+    # Your runs beside the seed's: the default pool only, since rows passed with --data were
+    # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
+    mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
+    token_part = _token_part(rows, tasks, args) if args.tokens else None
     if args.json:
-        output = render.plan_json(plan, caps.as_dict() if caps.shown else None)
+        output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
         print(output if pull_requests is None else render.with_prs(output, pull_requests))
     else:
-        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None))
-        # The user's own waits, on lines of their own after the plan's: never part of the total.
+        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
+        if token_part is not None:
+            print(render.tokens_text(token_part))
+        # The user's own waits, last, on lines of their own: never part of the total.
         if pull_requests is not None:
             print(f"\n{render.prs_text(pull_requests)}")
     if args.record:
@@ -502,7 +547,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
     tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
     tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     caps = clock.estimate_caps(args.data)
     # The rows are shared, so the note is printed once for both sides.
     experimental = None if args.data else _experimental_rows_note(rows)
@@ -512,11 +557,34 @@ def cmd_compare(args: argparse.Namespace) -> int:
     human = _human_part(paths.turns_file())
     plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
     plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    mine = (
+        ((), ())
+        if args.data
+        else (own.beside(tasks_a, rows, seed_keys), own.beside(tasks_b, rows, seed_keys))
+    )
     if args.json:
-        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None))
+        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
     notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
-    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes))
+    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes, mine))
+    return 0
+
+
+def cmd_convert(args: argparse.Namespace) -> int:
+    """Another tool's task file as an agentpace plan, on stdout. Nothing is written or recorded."""
+    kinds = convert.kind_map(args.kind_map)
+    source = Path(args.file)
+    if not source.is_file():
+        raise ValueError("no file at that path")
+    try:
+        document = json.loads(source.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError("the file is not UTF-8 text") from None
+    except (json.JSONDecodeError, RecursionError):  # RecursionError: nested past Python's limit
+        raise ValueError("the file is not valid JSON") from None
+    result = convert.task_master(document, args.kind, kinds, args.model, args.agent_cap, args.tag)
+    print(json.dumps(result.plan, indent=2))
+    print(result.summary(), file=sys.stderr)
     return 0
 
 
@@ -953,6 +1021,12 @@ def build_parser() -> argparse.ArgumentParser:
         "needs --record",
     )
     estimate_cmd.add_argument(
+        "--tokens",
+        action="store_true",
+        help="also print a token range for the plan, after its output: a second target, never a "
+        "duration, a cost or a share of a usage window",
+    )
+    estimate_cmd.add_argument(
         "--prs",
         metavar="FILE",
         help="your merged pull requests, exported with your own `gh pr list --state merged --json "
@@ -998,6 +1072,33 @@ def build_parser() -> argparse.ArgumentParser:
     compare_cmd.add_argument("--seed", type=int, default=estimate.DEFAULT_SEED)
     compare_cmd.add_argument("--json", action="store_true", help="machine-readable output")
     compare_cmd.set_defaults(handler=cmd_compare)
+
+    convert_cmd = commands.add_parser(
+        "convert", help="print another tool's task file as an agentpace plan; writes nothing"
+    )
+    convert_cmd.add_argument("source", choices=["task-master"], help="the tool the file is from")
+    convert_cmd.add_argument("file", metavar="FILE", help="its task file, such as tasks.json")
+    convert_cmd.add_argument(
+        "--kind",
+        required=True,
+        choices=schema.enum("task_kind"),
+        help="the task kind for every task; no kind is guessed from a title",
+    )
+    convert_cmd.add_argument(
+        "--kind-map",
+        action="append",
+        default=[],
+        metavar="ID=KIND",
+        help="another kind for one task, by its id (repeatable)",
+    )
+    convert_cmd.add_argument("--model", help="the plan's model, for every task")
+    convert_cmd.add_argument("--agent-cap", type=int, help="the plan's agent_cap (default: 1)")
+    convert_cmd.add_argument(
+        "--tag",
+        default=convert.DEFAULT_TAG,
+        help="the tag whose tasks are read, in a tagged file (default: %(default)s)",
+    )
+    convert_cmd.set_defaults(handler=cmd_convert)
 
     score_cmd = commands.add_parser(
         "score", help="score a recorded forecast, or show how your forecasts held up"

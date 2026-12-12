@@ -14,6 +14,7 @@ agentpace [--version] <command> [options]
 | [`label`](#label) | Correct the kind or risk of one run |
 | [`estimate`](#estimate) | P50/P80/P90 for a plan of tasks |
 | [`compare`](#compare) | Two plans' P50/P80/P90 side by side, on the same data |
+| [`convert`](#convert) | Print another tool's task file as an agentpace plan; writes nothing |
 | [`score`](#score) | Score a recorded forecast, or show how your forecasts held up |
 | [`remaining`](#remaining) | Cut a recorded forecast at the time already elapsed; records nothing |
 | [`turns`](#turns) | Measure how long you wait between agent turns, kept local |
@@ -161,7 +162,7 @@ stdout: `labeled <ref>: <kind>, <risk> risk`.
 ## estimate
 
 ```text
-agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--prs FILE [--agent-branch PREFIX]... [--agent-author LOGIN]...]
+agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens] [--prs FILE [--agent-branch PREFIX]... [--agent-author LOGIN]...]
 ```
 
 Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) and for the plan (its span on the session clock).
@@ -183,7 +184,8 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--review-capacity TEXT` | none | Your own review capacity, such as `"4 PRs a day"`. Shown verbatim on its own line under the human part line, as stated by you: not measured and never applied to the range. Nothing is parsed or computed from it. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Stored with the forecast when `--record` is given. |
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
 | `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
-| `--prs FILE` | none | Your merged pull requests, from a file you exported with your own `gh`. Their waits print after the plan's output, in calendar time, and are never added to the range or recorded; see [Pull-request waits](#pull-request-waits---prs). |
+| `--tokens` | off | Also print a token range for the plan, after the plan's output; see [Tokens](#tokens) below. A second target: never a duration, a cost or a share of a usage window. |
+| `--prs FILE` | none | Your merged pull requests, from a file you exported with your own `gh`. Their waits print last, after the plan's output and after the token lines when `--tokens` is also given, in calendar time, and are never added to the range or recorded; see [Pull-request waits](#pull-request-waits---prs). |
 | `--agent-branch PREFIX` | none | With `--prs`, count a pull request whose branch name starts with `PREFIX` as agent-authored. Repeatable. |
 | `--agent-author LOGIN` | none | With `--prs`, count a pull request opened by the account `LOGIN` as agent-authored, compared without regard to case. Repeatable. |
 
@@ -228,6 +230,44 @@ Rows: completed runs from <week> to <week>. Latest week by model in this plan: <
 ```
 
 A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. The line gives weeks, never an age, so the same rows print the same line on any day.
+
+**Your own runs beside the seed's.** Without `--data` and without `--example`, when your local store holds runs the bundled seed lacks, a block of its own sits above `Warnings:`, after a blank line. A run counts as the seed's when its key (`contributor`, `batch`, `offset_s`, `duration_s`) is in the seed, the key `share` and the pooling use, so a published run you relabeled locally is still the seed's, counted under your labels, as the pool and the task table count it. When every local run is published, nothing prints.
+
+```text
+Your own runs beside the seed's, by cell (medians of completed runs; the range above pools both and is not adjusted by this):
+  <cell>: yours <median> (n=<runs>), seed <median> (n=<runs>)
+  <cell>: yours n=<runs>, too few to show (need 30), seed <median> (n=<runs>)
+```
+
+One line per distinct cell the plan names, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, `n=0` included. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+
+### Tokens
+
+With `--tokens`, two more lines print after the plan's output, past the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
+
+```text
+Tokens for the plan: P50 <tokens>, P80 <tokens>, P90 <tokens> (input plus output tokens as each harness's reader counted them; the readers differ on cached input, so counts from different harnesses do not compare)
+From the same cells as the durations above, on <N> completed runs from <week> to <week>. Raw tokens: not a cost, and not a share of any usage window. Check its coverage in the published backtest report, under Tokens, before planning on the P80.
+```
+
+The range is the definition fixed before any token forecast was scored: the `shrunk` fit, unchanged, on the log of the tokens of completed runs that recorded a token count, with the plan's tokens summed over its tasks in each simulation, the shared session effect and cell shift included. It draws on a random stream of its own, so the durations print the same with or without `--tokens`, and the same plan, data and seed print the same token lines. Counts print to two significant figures, rounded half up, with `k` for thousands, `M` for millions and `B` for billions and beyond: `950`, `9.5k`, `95k`, `950k`, `1.2M`, `2.5B`. The unit follows the rounded count, so 999,500 prints `1.0M`. The second line counts the completed runs with a token count that the token fit learned from, and gives their first and last week, not those of the durations. The range is scored in the [backtest report](backtest.md), under Tokens, which also says how each harness's reader counts tokens.
+
+The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above.
+
+No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them. With one task, and with two or more (`a and b`, `a, b and c`):
+
+```text
+Tokens for the plan: not given. <id> falls in a cell with too few runs, and the broader runs it leans on come from harnesses whose readers count cached input differently, so a range would mix two counts.
+Tokens for the plan: not given. <ids> fall in cells with too few runs, and the broader runs they lean on come from harnesses whose readers count cached input differently, so a range would mix two counts.
+```
+
+When the rows hold fewer than 10 completed runs with a token count, one line takes the range's place and `tokens` in `--json` is `null`:
+
+```text
+Tokens for the plan: not given. The rows hold <N> completed runs with a token count, too few for a range: it needs at least 10.
+```
+
+Either way the rest of the output is unchanged and the command exits 0. `--record` stores nothing about tokens, and `compare`, `score` and `remaining` have no token range. `--tokens` works with `--example`; the example's own output is unchanged above the token lines. Since `--tokens` exists, `--t` no longer stands for `--turns`: it is ambiguous and exits 2; `--tu` still means `--turns`.
 
 ### Plan JSON
 
@@ -291,8 +331,11 @@ One JSON object. Every duration is in seconds, as a number.
 | `warnings` | list of strings | Thin or unseen cells, ignored sizes, a written risk the estimate did not use, a model read as its family, an assumed parallelism. Pass them on. |
 | `rows_first_week`, `rows_last_week` | string | The earliest and latest ISO week, such as `2026-W49`, of the completed runs the estimate learned from, as on the `Rows:` line. |
 | `model_last_week` | object | One key per model the plan names, in plan order, as looked up: the latest ISO week holding a completed run of that model, or `null` when there is none. `{}` when the plan names no model. |
+| `own_runs` | list | Present only when the block of your own runs is shown, under the same rule. One object per line of it, in plan order: `cell` (such as `feature x normal x claude-opus-5-5`), then `yours` and `seed`, each `{"n": <runs>, "median_s": <seconds>}`, with `median_s` `null` under 30 runs. Every other key is the same with or without it. |
 | `human` | object | The human part. `status` is `not measured` or `measured`, and `included_in_total` is always `false`: no allowance for the human part is added to the total (waits shorter than the idle cap sit inside the session clock already). When measured, it also holds `source`, `per_turn_p50`, `per_turn_p80`, `per_turn_p90` (seconds per human turn), `gaps` and `sessions`. With `--review-capacity`, it holds `review_capacity_stated`, your text as given, stripped. Keys without a value are left out. |
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
+| `tokens` | object or `null` | Present only with `--tokens`, after the plan's own keys: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
+| `tokens_withheld_for` | list of strings | Present only when `--tokens` withheld the range to avoid mixing two ways of counting tokens, directly after `tokens`: the task ids the `not given` line names, in plan order. Absent when a range prints and when the rows hold too few runs with a token count. |
 
 The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
 
@@ -309,7 +352,7 @@ agentpace estimate plan.json --prs prs.json
 
 Five things are read from each pull request: `createdAt`, `mergedAt`, `author.login`, `headRefName`, and each review's `author.login` and `submittedAt`. Logins are compared and dropped, never printed, stored or put in `--json`. Every other field in the file, the title, body, URL and labels included, is never read into any output. Only merged pull requests count: an entry whose `mergedAt` is `null` is passed over.
 
-After the plan's own output, warnings included, and a blank line:
+After the plan's own output, warnings included, and after the token lines when `--tokens` is also given, then a blank line:
 
 ```text
 Your pull requests, from the file you exported: <n> merged between <date> and <date> (calendar time, not the session clock).
@@ -329,7 +372,7 @@ A stage prints its P50, P80 and P90 from 30 pull requests; with fewer, its line 
 
 With `--agent-branch` or `--agent-author`, the three stages print twice, under `Agent-authored, by the rule you gave:` and under `Other:`. A pull request is agent-authored when its branch name starts with a prefix you gave or its author is an account you gave. Nothing else marks one: no bot account and no commit trailer is read as an agent.
 
-`--json` gains one key, `prs`, last, only with the flag: `merged`, `split` (whether a rule was given), then `all`, or `agent` and `other` with a rule. Each holds `merged`, `no_review`, and `pickup`, `review` and `opened_to_merge`, each with `n` and `p50`, `p80` and `p90` in seconds, `null` under 30. It holds counts and seconds only: no date, login or branch name.
+`--json` gains one key, `prs`, only with the flag; it is the last key, after `tokens` and `tokens_withheld_for` when `--tokens` is also given: `merged`, `split` (whether a rule was given), then `all`, or `agent` and `other` with a rule. Each holds `merged`, `no_review`, and `pickup`, `review` and `opened_to_merge`, each with `n` and `p50`, `p80` and `p90` in seconds, `null` under 30. It holds counts and seconds only: no date, login or branch name.
 
 The waits are never added to, multiplied into or taken from the total, and the human part line stays as it is. `--record` stores nothing from the file. `compare`, `score` and `remaining` take no `--prs`.
 
@@ -355,7 +398,7 @@ Estimates two plans on the same rows and shows their totals side by side, for qu
 
 `compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`; each of them, like any unknown flag, exits 2. It reads no plan from stdin. The human part line comes from `~/.agentpace/turns.jsonl`, as in `estimate` without `--turns`. A plan `estimate` would refuse is refused with exit 2 before anything is printed, and the message names the side, such as `agentpace: plan B: no plan file at that path`.
 
-stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
+stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line, block of your own runs for its cells and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
 
 - `Plan totals on the session clock, side by side:`, then the P50, P80 and P90 of A and of B and the difference, B minus A, with `+` when B is longer. The difference is taken before rounding, so it can differ from the difference of the two rounded figures. A last row gives both `agent_cap` values.
 - One line per side: `agent_cap N: effective parallelism X, from S sessions`, the parallelism and session count of that side's `Effective parallelism` line. With no multi-run sessions to learn from, it reads `agent_cap N: effective parallelism not learned yet, from 0 sessions`.
@@ -419,7 +462,36 @@ The table is a scenario difference between two plans on the same data, not a pro
 
 These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences.
 
-With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` when it is shown. The comparison itself is text only.
+With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` and `own_runs` when they are shown. The comparison itself is text only.
+
+## convert
+
+```text
+agentpace convert task-master FILE --kind KIND [--kind-map ID=KIND]... [--model MODEL] [--agent-cap N] [--tag NAME]
+```
+
+Reads a [task-master](https://docs.task-master.dev/capabilities/task-structure) `tasks.json` and prints an agentpace plan, in the [plan format](#plan-json), on stdout: `agentpace convert task-master tasks.json --kind feature > plan.json`, then `agentpace estimate plan.json`. `estimate` still reads that one plan format and nothing else. `convert` writes no file, records nothing and reads nothing from `~/.agentpace`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `task-master` | none | The tool the file comes from; the only one read. |
+| `FILE` | none | Its task file, UTF-8 JSON. |
+| `--kind KIND` | required | The kind of every task, one of the kinds `estimate` accepts. No kind is guessed from a title. |
+| `--kind-map ID=KIND` | none | Another kind for the task with that id. Repeatable. An id that is no task in the list is refused. |
+| `--model MODEL` | none | Written as the plan's `model`. Left out of the plan when not given. |
+| `--agent-cap N` | none | Written as the plan's `agent_cap`, 1 or more. Left out when not given, so `estimate` takes 1. |
+| `--tag NAME` | `master` | The tag whose tasks are read, in a tagged file. |
+
+From each task it reads `id`, `dependencies` and `status`, and counts `subtasks`; titles, descriptions, details, test strategies and every other field are never read, so none can reach the output or a message. Both of task-master's layouts are read: an object keyed by tag name, each tag holding a `tasks` list, and the older untagged file with a top-level `tasks` list, which task-master reads as the `master` tag. In an untagged file, a `--tag` other than `master` is refused.
+
+- Each task becomes `{"id": ..., "kind": ...}`, in file order, with `depends_on` when it keeps a link. An integer id or link is written as its string form, so `1` and `"1"` are the same task. A missing or `null` `dependencies` reads as no link.
+- Tasks whose `status` is `done` or `cancelled` are left out, and so is every link to them. Every other status, `pending`, `in-progress`, `review` and `deferred` among them, stays in the plan.
+- A task's subtasks are not read: each task is one agent task in the plan.
+- A link from a task kept in the plan to an id that is no top-level task in the list, such as a subtask's `1.2` or a deleted task, is refused, by count: dropping it would shorten the critical path unseen, and keeping it would give a plan `estimate` refuses. A task left out never enters the plan, so its own links are not checked.
+
+stderr: one line, `left out N tasks marked done or cancelled; M subtask lists were not read`, where M counts the tasks kept in the plan that hold a non-empty `subtasks` list. A count of one reads `1 task` and `1 subtask list was not read`.
+
+Refused with exit 2, in one line that names a task by its position (`task #2: ...`) and a problem by a count, never by the file's text, and never echoing `--tag`: a file that is not valid JSON, nested too deeply to read, or not a JSON object; a tag that is missing (`no tag by that name in the file`) or holds no `tasks` list; an empty task list (`the task list is empty: no task to estimate`); a task with no integer or string id; `dependencies` that are not a list of ids; a `status` that is not a string; a repeated id; an unknown link from a task kept; a cycle; and a list whose every task is done or cancelled. The plan printed passes the checks `estimate` makes.
 
 ## score
 

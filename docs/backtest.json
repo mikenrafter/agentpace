@@ -2108,6 +2108,252 @@
       }
     }
   },
+  "tokens": {
+    "method": "shrunk",
+    "harness": "claude-code",
+    "public_last_week": "2026-W49",
+    "forward_weeks": [],
+    "time": {
+      "folds": [
+        "2026-W42",
+        "2026-W43",
+        "2026-W44",
+        "2026-W45"
+      ],
+      "status": "ok",
+      "runs": {
+        "rows": 2990,
+        "sessions": 84,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 22.47,
+              "coverage80": 50.23,
+              "coverage90": 81.57,
+              "width": 7.37,
+              "pinball": 16630.0
+            },
+            "session": {
+              "coverage50": 37.01,
+              "coverage80": 58.04,
+              "coverage90": 73.4,
+              "width": 4.542,
+              "pinball": 29380.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 31.54,
+              "coverage80": 31.54,
+              "coverage90": 31.54,
+              "width": 1.0,
+              "pinball": 22040.0
+            },
+            "session": {
+              "coverage50": 35.26,
+              "coverage80": 35.26,
+              "coverage90": 35.26,
+              "width": 1.0,
+              "pinball": 38240.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            28.79,
+            45.27
+          ],
+          "coverage80": [
+            49.57,
+            66.15
+          ],
+          "coverage90": [
+            65.82,
+            80.46
+          ],
+          "pinball": [
+            21580.0,
+            38000.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              5897.0,
+              12010.0
+            ]
+          }
+        }
+      },
+      "sessions": {
+        "sessions": 64,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 40.62,
+              "coverage80": 53.12,
+              "coverage90": 75.0,
+              "width": 2.171,
+              "pinball": 557900.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 28.12,
+              "coverage80": 28.12,
+              "coverage90": 28.12,
+              "width": 1.0,
+              "pinball": 946700.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            29.69,
+            51.56
+          ],
+          "coverage80": [
+            40.62,
+            65.62
+          ],
+          "coverage90": [
+            64.06,
+            85.94
+          ],
+          "pinball": [
+            315700.0,
+            854600.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              163400.0,
+              673800.0
+            ]
+          }
+        }
+      }
+    },
+    "locked": {
+      "folds": [
+        "2026-W46",
+        "2026-W47",
+        "2026-W48",
+        "2026-W49"
+      ],
+      "status": "ok",
+      "runs": {
+        "rows": 1199,
+        "sessions": 51,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 27.69,
+              "coverage80": 77.23,
+              "coverage90": 93.74,
+              "width": 7.276,
+              "pinball": 25230.0
+            },
+            "session": {
+              "coverage50": 28.46,
+              "coverage80": 79.51,
+              "coverage90": 94.92,
+              "width": 6.413,
+              "pinball": 25430.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 30.36,
+              "coverage80": 30.36,
+              "coverage90": 30.36,
+              "width": 1.0,
+              "pinball": 49610.0
+            },
+            "session": {
+              "coverage50": 29.32,
+              "coverage80": 29.32,
+              "coverage90": 29.32,
+              "width": 1.0,
+              "pinball": 49560.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            21.27,
+            35.74
+          ],
+          "coverage80": [
+            73.15,
+            84.91
+          ],
+          "coverage90": [
+            92.3,
+            97.31
+          ],
+          "pinball": [
+            19690.0,
+            32050.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              16490.0,
+              32420.0
+            ]
+          }
+        }
+      },
+      "sessions": {
+        "sessions": 44,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 18.18,
+              "coverage80": 90.91,
+              "coverage90": 100.0,
+              "width": 4.949,
+              "pinball": 460100.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 6.818,
+              "coverage80": 6.818,
+              "coverage90": 6.818,
+              "width": 1.0,
+              "pinball": 1287000.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            6.818,
+            29.55
+          ],
+          "coverage80": [
+            81.82,
+            97.73
+          ],
+          "coverage90": [
+            100.0,
+            100.0
+          ],
+          "pinball": [
+            323000.0,
+            643900.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              480100.0,
+              1274000.0
+            ]
+          }
+        }
+      }
+    },
+    "medians": {
+      "claude-code": 6242.0,
+      "codex": 1454000.0
+    }
+  },
   "losses": [
     {
       "split": "time",
