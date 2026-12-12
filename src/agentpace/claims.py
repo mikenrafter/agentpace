@@ -69,6 +69,37 @@ def _not_completed_by_harness(rows: Sequence[Row]) -> str:
     return ", ".join(parts)
 
 
+def bound_level(completed: int, not_completed: int) -> float | None:
+    """The quantile of the completed runs that marks one run in ten when every run that did not
+    complete is counted as longer than any completed run: 0.9(n+k)/n. None when it passes 1,
+    that is when more than one run in ten did not complete, or when no run completed."""
+    if completed == 0 or 9 * (completed + not_completed) > 10 * completed:
+        return None
+    return min(0.9 * (completed + not_completed) / completed, 1.0)
+
+
+def _p90_bound(rows: Sequence[Row]) -> str:
+    """Per harness, the completed runs' P90 and where it moves under that bound. Counts and the
+    completed runs' own quantiles only: nothing is modelled, and no forecast uses it."""
+    parts = []
+    for harness in est.outcome_summary(rows).by_harness:
+        values = sorted(
+            row["duration_s"]
+            for row in rows
+            if row["harness"] == harness.harness and row["outcome"] == "completed"
+        )
+        level = bound_level(len(values), harness.failed + harness.unknown)
+        if level is None:
+            parts.append(
+                f"{harness.harness} has no such mark, because more than one run in ten did not "
+                "complete"
+            )
+        else:
+            mark, bound = (render.duration(est.quantile(values, q)) for q in (0.9, level))
+            parts.append(f"{harness.harness} from {mark} to {bound}")
+    return "; ".join(parts)
+
+
 # The not-completed groups, in table order: outcome, whether the run made any tool call, label.
 _INCOMPLETE_GROUPS = (
     ("failed", False, "zero-tool failures"),
@@ -275,6 +306,7 @@ def values(
         "contributor_split": contributor,
         "loss_count": str(len(report["losses"])),
         "not_completed_by_harness": _not_completed_by_harness(rows),
+        "p90_bound": _p90_bound(rows),
         "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
         "example_output": _example_output(rows, plan_path),
