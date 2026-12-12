@@ -481,6 +481,119 @@ def _log_section(time: dict[str, Any], locked: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _percent(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.1f}%"
+
+
+def _edge(seconds: float) -> str:
+    """A decile edge, one step finer than the estimate's two figures so neighbours differ."""
+    if seconds < 90:
+        return f"{seconds:.0f} s"
+    minutes = seconds / 60
+    return f"{minutes:.1f} min" if minutes < 90 else f"{minutes / 60:.1f} h"
+
+
+def _decile_label(edges: Sequence[float], i: int) -> str:
+    if i == 0:
+        return f"up to {_edge(edges[0])}"
+    if i == len(edges):
+        return f"over {_edge(edges[-1])}"
+    return f"{_edge(edges[i - 1])} to {_edge(edges[i])}"
+
+
+def _calibration_period(title: str, found: dict[str, Any]) -> list[str]:
+    weightings = (("session", "Each session counts equally"), ("row", "Each run counts equally"))
+    lines = [f"{title} PIT, the share of runs in each tenth of the forecast's simulated durations:"]
+    for name, pit in found["pit"].items():
+        bins = [f"{i / 10:g} to {(i + 1) / 10:g}" for i in range(10)]
+        lines += [
+            "",
+            f"| `{name}` | {' | '.join(bins)} |",
+            f"|---|{'---:|' * 10}",
+        ]
+        lines += [
+            f"| {label} | {' | '.join(_percent(v) for v in pit[key])} |"
+            for key, label in weightings
+        ]
+    lines += ["", "Coverage at each level:"]
+    for name, levels in found["levels"].items():
+        labels = [f"{int(key) / 100:g}" for key in levels["session"]]
+        lines += [
+            "",
+            f"| `{name}` | {' | '.join(labels)} |",
+            f"|---|{'---:|' * len(labels)}",
+        ]
+        lines += [
+            f"| {label} | {' | '.join(_percent(v) for v in levels[key].values())} |"
+            for key, label in weightings
+        ]
+    if found["at_point"]:
+        lines += [
+            "",
+            "Each baseline's coverage at its one number, the same at every level:",
+            "",
+            "| Baseline | Each session counts equally | Each run counts equally |",
+            "|---|---:|---:|",
+        ]
+        lines += [
+            f"| {name} | {_percent(m['session'])} | {_percent(m['row'])} |"
+            for name, m in found["at_point"].items()
+        ]
+    deciles = found["deciles"]
+    names = list(deciles["coverage80"])
+    columns = [f"`{name}`" if name in found["pit"] else name for name in names]
+    lines += [
+        "",
+        "P80 coverage by decile of the actual duration, conditioned on the outcome, each run "
+        "counting equally:",
+        "",
+        f"| Decile | Actual duration | Runs | {' | '.join(columns)} |",
+        f"|---:|---|---:|{'---:|' * len(names)}",
+    ]
+    for i, runs in enumerate(deciles["rows"]):
+        cells = " | ".join(_percent(deciles["coverage80"][name][i]) for name in names)
+        lines.append(f"| {i + 1} | {_decile_label(deciles['edges'], i)} | {runs:,} | {cells} |")
+    return [*lines, ""]
+
+
+def _calibration_section(
+    time: dict[str, Any], locked: dict[str, Any], found: dict[str, Any], winner: str
+) -> list[str]:
+    lines = [
+        "## Calibration across the range",
+        "",
+        "The tables above check coverage at three levels. Here the same forecasts are checked "
+        f"across their whole range. For `{winner}`, a run's PIT is the share of its forecast's "
+        "simulated durations at or under the actual one: a forecast calibrated at every level "
+        "puts about 10% of runs in each tenth. Coverage at a level is how often the actual run "
+        "landed at or under the forecast at that level; at 0.5, 0.8 and 0.9 it is the coverage in "
+        "the tables above. The baselines give one number for every quantile, with no "
+        "distribution behind it, so they have no PIT and no levels of their own: each is shown "
+        "with the share of runs at or under its number, which is its coverage at every level.",
+        "",
+        "P80 coverage by decile of the actual duration is shown for all of them, a baseline's P80 "
+        "being its one number as in every table above. It is conditioned on the outcome: runs are "
+        "grouped by how long they actually took, which no forecast knows in advance, so it shows "
+        "where the misses fall, not a coverage any forecast could be held to. Each run counts "
+        "equally there, because a decile groups runs by their own length. A run at a decile's "
+        "upper edge counts in that decile.",
+        "",
+        "These numbers describe the forecasts already drawn for the tables above, on the same "
+        "sessions. They never choose the method, and they are not counted under "
+        '"Where agentpace loses".',
+        "",
+    ]
+    lines += _calibration_period(
+        f"Selection folds, weeks {', '.join(time['folds'])}.", found["time"]
+    )
+    if locked["status"] != "ok":
+        return [*lines, f"Locked holdout: {locked['status']}.", ""]
+    lines += _calibration_period(
+        f"Locked holdout, weeks {', '.join(locked['folds'])}.", found["locked"]
+    )
+    return lines
+
+
 def _loss_section(losses: Sequence[dict[str, Any]], winner: str) -> list[str]:
     lines = [
         "## Where agentpace loses",
@@ -581,6 +694,9 @@ def markdown(report: dict[str, Any]) -> str:
     lines += _project_plan_section(stored["project_plans"], data["contributors"])
     lines += _locked_section(stored["locked"], winner, last)
     lines += _log_section(stored["splits"]["time"], stored["locked"])
+    lines += _calibration_section(
+        stored["splits"]["time"], stored["locked"], stored["calibration"], winner
+    )
     lines += _loss_section(report["losses"], winner)
     baselines = (
         "## Baselines",
