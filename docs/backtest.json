@@ -592,7 +592,11 @@
           "coverage80_row": 87.86,
           "width": 4.003,
           "pinball": 949.2,
-          "median_pinball": 1895.0
+          "median_pinball": 1895.0,
+          "coverage80_session_interval": [
+            77.84,
+            93.37
+          ]
         },
         {
           "week": "2026-W43",
@@ -603,7 +607,11 @@
           "coverage80_row": 77.68,
           "width": 4.652,
           "pinball": 788.8,
-          "median_pinball": 1053.0
+          "median_pinball": 1053.0,
+          "coverage80_session_interval": [
+            69.91,
+            87.79
+          ]
         },
         {
           "week": "2026-W44",
@@ -614,7 +622,11 @@
           "coverage80_row": 94.25,
           "width": 5.123,
           "pinball": 1232.0,
-          "median_pinball": 2191.0
+          "median_pinball": 2191.0,
+          "coverage80_session_interval": [
+            46.78,
+            84.32
+          ]
         },
         {
           "week": "2026-W45",
@@ -625,7 +637,11 @@
           "coverage80_row": 79.71,
           "width": 5.086,
           "pinball": 1161.0,
-          "median_pinball": 1838.0
+          "median_pinball": 1838.0,
+          "coverage80_session_interval": [
+            74.79,
+            95.99
+          ]
         },
         {
           "week": "2026-W46",
@@ -636,7 +652,11 @@
           "coverage80_row": 91.39,
           "width": 4.733,
           "pinball": 1029.0,
-          "median_pinball": 2018.0
+          "median_pinball": 2018.0,
+          "coverage80_session_interval": [
+            77.54,
+            92.47
+          ]
         },
         {
           "week": "2026-W47",
@@ -647,7 +667,11 @@
           "coverage80_row": 77.96,
           "width": 4.722,
           "pinball": 1166.0,
-          "median_pinball": 2169.0
+          "median_pinball": 2169.0,
+          "coverage80_session_interval": [
+            76.47,
+            93.25
+          ]
         },
         {
           "week": "2026-W48",
@@ -658,7 +682,11 @@
           "coverage80_row": 76.61,
           "width": 4.231,
           "pinball": 972.4,
-          "median_pinball": 1652.0
+          "median_pinball": 1652.0,
+          "coverage80_session_interval": [
+            55.97,
+            83.14
+          ]
         },
         {
           "week": "2026-W49",
@@ -669,9 +697,125 @@
           "coverage80_row": 88.07,
           "width": 4.52,
           "pinball": 555.3,
-          "median_pinball": 480.1
+          "median_pinball": 480.1,
+          "coverage80_session_interval": [
+            78.28,
+            97.5
+          ]
         }
-      ]
+      ],
+      "log_scale": {
+        "shrunk": {
+          "row": {
+            "pinball50": 0.4651,
+            "pinball80": 0.3517,
+            "pinball90": 0.2343,
+            "pinball": 1.051,
+            "skill50": 0.2424,
+            "skill80": 0.3482,
+            "skill90": 0.545,
+            "skill": 0.37
+          },
+          "session": {
+            "pinball50": 0.6003,
+            "pinball80": 0.4039,
+            "pinball90": 0.259,
+            "pinball": 1.263,
+            "skill50": 0.2304,
+            "skill80": 0.5959,
+            "skill90": 0.7585,
+            "skill": 0.5571
+          }
+        },
+        "human-guess": {
+          "row": {
+            "pinball50": 2.163,
+            "pinball80": 0.8662,
+            "pinball90": 0.4338,
+            "pinball": 3.464,
+            "skill50": -2.524,
+            "skill80": -0.6052,
+            "skill90": 0.1574,
+            "skill": -1.076
+          },
+          "session": {
+            "pinball50": 1.582,
+            "pinball80": 0.6337,
+            "pinball90": 0.3176,
+            "pinball": 2.533,
+            "skill50": -1.028,
+            "skill80": 0.3659,
+            "skill90": 0.7038,
+            "skill": 0.1117
+          }
+        },
+        "fixed-rounds": {
+          "row": {
+            "pinball50": 0.9948,
+            "pinball80": 0.485,
+            "pinball90": 0.315,
+            "pinball": 1.795,
+            "skill50": -0.6203,
+            "skill80": 0.1013,
+            "skill90": 0.3881,
+            "skill": -0.07572
+          },
+          "session": {
+            "pinball50": 0.6477,
+            "pinball80": 0.4607,
+            "pinball90": 0.3984,
+            "pinball": 1.507,
+            "skill50": 0.1696,
+            "skill80": 0.539,
+            "skill90": 0.6286,
+            "skill": 0.4716
+          }
+        },
+        "rounds-oracle": {
+          "row": {
+            "pinball50": 1.274,
+            "pinball80": 0.5099,
+            "pinball90": 0.2551,
+            "pinball": 2.039,
+            "skill50": -1.075,
+            "skill80": 0.05523,
+            "skill90": 0.5045,
+            "skill": -0.2221
+          },
+          "session": {
+            "pinball50": 1.243,
+            "pinball80": 0.4973,
+            "pinball90": 0.2488,
+            "pinball": 1.989,
+            "skill50": -0.5935,
+            "skill80": 0.5024,
+            "skill90": 0.768,
+            "skill": 0.3026
+          }
+        },
+        "global-median": {
+          "row": {
+            "pinball50": 0.614,
+            "pinball80": 0.5397,
+            "pinball90": 0.5149,
+            "pinball": 1.669,
+            "skill50": 0.0,
+            "skill80": 0.0,
+            "skill90": 0.0,
+            "skill": 0.0
+          },
+          "session": {
+            "pinball50": 0.78,
+            "pinball80": 0.9994,
+            "pinball90": 1.073,
+            "pinball": 2.852,
+            "skill50": 0.0,
+            "skill80": 0.0,
+            "skill90": 0.0,
+            "skill": 0.0
+          }
+        }
+      }
     },
     "project": {
       "status": "ok",
@@ -1522,6 +1666,118 @@
         "pinball": 29840.0,
         "width": 1.0,
         "width80": 1.0
+      }
+    },
+    "log_scale": {
+      "shrunk": {
+        "row": {
+          "pinball50": 0.4168,
+          "pinball80": 0.301,
+          "pinball90": 0.1885,
+          "pinball": 0.9064,
+          "skill50": 0.3798,
+          "skill80": 0.6836,
+          "skill90": 0.8195,
+          "skill": 0.6603
+        },
+        "session": {
+          "pinball50": 0.4235,
+          "pinball80": 0.3111,
+          "pinball90": 0.1909,
+          "pinball": 0.9255,
+          "skill50": 0.398,
+          "skill80": 0.6974,
+          "skill90": 0.8319,
+          "skill": 0.6772
+        }
+      },
+      "human-guess": {
+        "row": {
+          "pinball50": 1.582,
+          "pinball80": 0.6334,
+          "pinball90": 0.3171,
+          "pinball": 2.533,
+          "skill50": -1.354,
+          "skill80": 0.3344,
+          "skill90": 0.6965,
+          "skill": 0.05077
+        },
+        "session": {
+          "pinball50": 1.487,
+          "pinball80": 0.5954,
+          "pinball90": 0.2983,
+          "pinball": 2.381,
+          "skill50": -1.114,
+          "skill80": 0.4207,
+          "skill90": 0.7374,
+          "skill": 0.1697
+        }
+      },
+      "fixed-rounds": {
+        "row": {
+          "pinball50": 0.6333,
+          "pinball80": 0.4457,
+          "pinball90": 0.3832,
+          "pinball": 1.462,
+          "skill50": 0.05776,
+          "skill80": 0.5316,
+          "skill90": 0.6332,
+          "skill": 0.452
+        },
+        "session": {
+          "pinball50": 0.5685,
+          "pinball80": 0.4378,
+          "pinball90": 0.3942,
+          "pinball": 1.401,
+          "skill50": 0.1919,
+          "skill80": 0.5741,
+          "skill90": 0.653,
+          "skill": 0.5115
+        }
+      },
+      "rounds-oracle": {
+        "row": {
+          "pinball50": 1.228,
+          "pinball80": 0.4925,
+          "pinball90": 0.2473,
+          "pinball": 1.968,
+          "skill50": -0.8272,
+          "skill80": 0.4824,
+          "skill90": 0.7633,
+          "skill": 0.2625
+        },
+        "session": {
+          "pinball50": 1.185,
+          "pinball80": 0.4744,
+          "pinball90": 0.2376,
+          "pinball": 1.897,
+          "skill50": -0.6838,
+          "skill80": 0.5385,
+          "skill90": 0.7908,
+          "skill": 0.3385
+        }
+      },
+      "global-median": {
+        "row": {
+          "pinball50": 0.6721,
+          "pinball80": 0.9516,
+          "pinball90": 1.045,
+          "pinball": 2.668,
+          "skill50": 0.0,
+          "skill80": 0.0,
+          "skill90": 0.0,
+          "skill": 0.0
+        },
+        "session": {
+          "pinball50": 0.7035,
+          "pinball80": 1.028,
+          "pinball90": 1.136,
+          "pinball": 2.867,
+          "skill50": 0.0,
+          "skill80": 0.0,
+          "skill90": 0.0,
+          "skill": 0.0
+        }
       }
     }
   },

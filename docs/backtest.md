@@ -91,18 +91,18 @@ An interval wholly above zero means the baseline is worse at the 95% level.
 
 ## Time split, week by week
 
-The pooled numbers above average over weeks that miss in both directions, so here is `shrunk` fold by fold. Weeks up to 2026-W45 chose the method. Later weeks are the locked holdout. Pinball is session-weighted.
+The pooled numbers above average over weeks that miss in both directions, so here is `shrunk` fold by fold. Weeks up to 2026-W45 chose the method. Later weeks are the locked holdout. Pinball is session-weighted. The 95% interval on a week's per-session P80 coverage is a bootstrap over that week's sessions, not an exact binomial one: a session's coverage is a fraction of its runs, and runs in one session are not independent.
 
-| Week | Period | Sessions | Runs | P80 cov., per session | P80 cov., per run | P90/P50 | Pinball | Global-median pinball |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 2026-W42 | selection | 23 | 379 | 86% | 88% | 4.0x | 949 | 1895 |
-| 2026-W43 | selection | 30 | 475 | 79% | 78% | 4.7x | 789 | 1053 |
-| 2026-W44 | selection | 13 | 1,929 | 66% | 94% | 5.1x | 1232 | 2191 |
-| 2026-W45 | selection | 18 | 207 | 86% | 80% | 5.1x | 1161 | 1838 |
-| 2026-W46 | locked | 13 | 395 | 85% | 91% | 4.7x | 1029 | 2018 |
-| 2026-W47 | locked | 11 | 313 | 85% | 78% | 4.7x | 1166 | 2169 |
-| 2026-W48 | locked | 13 | 248 | 71% | 77% | 4.2x | 972 | 1652 |
-| 2026-W49 | locked | 14 | 243 | 90% | 88% | 4.5x | 555 | 480 |
+| Week | Period | Sessions | Runs | P80 cov., per session | 95% interval | P80 cov., per run | P90/P50 | Pinball | Global-median pinball |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|
+| 2026-W42 | selection | 23 | 379 | 86% | 78% to 93% | 88% | 4.0x | 949 | 1895 |
+| 2026-W43 | selection | 30 | 475 | 79% | 70% to 88% | 78% | 4.7x | 789 | 1053 |
+| 2026-W44 | selection | 13 | 1,929 | 66% | 47% to 84% | 94% | 5.1x | 1232 | 2191 |
+| 2026-W45 | selection | 18 | 207 | 86% | 75% to 96% | 80% | 5.1x | 1161 | 1838 |
+| 2026-W46 | locked | 13 | 395 | 85% | 78% to 92% | 91% | 4.7x | 1029 | 2018 |
+| 2026-W47 | locked | 11 | 313 | 85% | 76% to 93% | 78% | 4.7x | 1166 | 2169 |
+| 2026-W48 | locked | 13 | 248 | 71% | 56% to 83% | 77% | 4.2x | 972 | 1652 |
+| 2026-W49 | locked | 14 | 243 | 90% | 78% to 98% | 88% | 4.5x | 555 | 480 |
 
 ## Time split, oracle-size
 
@@ -337,6 +337,50 @@ Each harness at task level, every candidate, each session counting equally. This
 | codex | shrunk | 51 | 51 | 1456 | 96.1% | 13.3x |
 | codex | weighted | 51 | 51 | 994 | 96.1% | 10.4x |
 | codex | global-median | 51 | 51 | 413 | 21.6% | 1.0x |
+
+## Loss on the log scale
+
+Pinball in seconds lets the longest runs carry most of the score. Here the same forecasts are scored on the log of the duration instead, so a forecast off by the same factor costs the same whether the run took a minute or an hour. The loss is in natural-log units, at 0.5, 0.8 and 0.9 and summed. Skill is one minus a method's loss over the global median's: 0 is no better than the global median, above 0 is better, below 0 is worse. These numbers describe the forecasts already drawn for the tables above, on the same sessions. They never choose the method, and they are not counted under "Where agentpace loses".
+
+Selection folds, weeks 2026-W42, 2026-W43, 2026-W44, 2026-W45. Each session counts equally:
+
+| Method | Loss at 0.5 | Loss at 0.8 | Loss at 0.9 | Loss, summed | Skill at 0.5 | Skill at 0.8 | Skill at 0.9 | Skill, summed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| shrunk | 0.600 | 0.404 | 0.259 | 1.263 | 0.23 | 0.60 | 0.76 | 0.56 |
+| human-guess | 1.582 | 0.634 | 0.318 | 2.533 | -1.03 | 0.37 | 0.70 | 0.11 |
+| fixed-rounds | 0.648 | 0.461 | 0.398 | 1.507 | 0.17 | 0.54 | 0.63 | 0.47 |
+| rounds-oracle | 1.243 | 0.497 | 0.249 | 1.989 | -0.59 | 0.50 | 0.77 | 0.30 |
+| global-median | 0.780 | 0.999 | 1.073 | 2.852 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+Each run counts equally:
+
+| Method | Loss at 0.5 | Loss at 0.8 | Loss at 0.9 | Loss, summed | Skill at 0.5 | Skill at 0.8 | Skill at 0.9 | Skill, summed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| shrunk | 0.465 | 0.352 | 0.234 | 1.051 | 0.24 | 0.35 | 0.55 | 0.37 |
+| human-guess | 2.163 | 0.866 | 0.434 | 3.464 | -2.52 | -0.61 | 0.16 | -1.08 |
+| fixed-rounds | 0.995 | 0.485 | 0.315 | 1.795 | -0.62 | 0.10 | 0.39 | -0.08 |
+| rounds-oracle | 1.274 | 0.510 | 0.255 | 2.039 | -1.07 | 0.06 | 0.50 | -0.22 |
+| global-median | 0.614 | 0.540 | 0.515 | 1.669 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+Locked holdout, weeks 2026-W46, 2026-W47, 2026-W48, 2026-W49. Each session counts equally:
+
+| Method | Loss at 0.5 | Loss at 0.8 | Loss at 0.9 | Loss, summed | Skill at 0.5 | Skill at 0.8 | Skill at 0.9 | Skill, summed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| shrunk | 0.423 | 0.311 | 0.191 | 0.925 | 0.40 | 0.70 | 0.83 | 0.68 |
+| human-guess | 1.487 | 0.595 | 0.298 | 2.381 | -1.11 | 0.42 | 0.74 | 0.17 |
+| fixed-rounds | 0.569 | 0.438 | 0.394 | 1.401 | 0.19 | 0.57 | 0.65 | 0.51 |
+| rounds-oracle | 1.185 | 0.474 | 0.238 | 1.897 | -0.68 | 0.54 | 0.79 | 0.34 |
+| global-median | 0.704 | 1.028 | 1.136 | 2.867 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+Each run counts equally:
+
+| Method | Loss at 0.5 | Loss at 0.8 | Loss at 0.9 | Loss, summed | Skill at 0.5 | Skill at 0.8 | Skill at 0.9 | Skill, summed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| shrunk | 0.417 | 0.301 | 0.189 | 0.906 | 0.38 | 0.68 | 0.82 | 0.66 |
+| human-guess | 1.582 | 0.633 | 0.317 | 2.533 | -1.35 | 0.33 | 0.70 | 0.05 |
+| fixed-rounds | 0.633 | 0.446 | 0.383 | 1.462 | 0.06 | 0.53 | 0.63 | 0.45 |
+| rounds-oracle | 1.228 | 0.492 | 0.247 | 1.968 | -0.83 | 0.48 | 0.76 | 0.26 |
+| global-median | 0.672 | 0.952 | 1.045 | 2.668 | 0.00 | 0.00 | 0.00 | 0.00 |
 
 ## Where agentpace loses
 

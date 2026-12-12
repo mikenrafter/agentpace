@@ -189,6 +189,59 @@ def pinball_sum(forecast: Forecast) -> float:
     )
 
 
+LOG_LEVELS = (("50", 0.5), ("80", 0.8), ("90", 0.9))
+
+
+def _log_pinball(forecast: Forecast, predicted: float, q: float) -> float:
+    """Pinball loss on the log of the duration, so a forecast off by the same factor costs the
+    same whatever the run's length."""
+    gap = math.log(forecast.actual) - math.log(predicted)
+    return max(q * gap, (q - 1) * gap)
+
+
+def _log_losses(forecasts: Sequence[Forecast], weights: Sequence[float]) -> dict[str, float]:
+    total = sum(weights)
+    found = {
+        f"pinball{label}": sum(
+            w * _log_pinball(f, getattr(f, f"p{label}"), q)
+            for f, w in zip(forecasts, weights, strict=True)
+        )
+        / total
+        for label, q in LOG_LEVELS
+    }
+    found["pinball"] = sum(found[f"pinball{label}"] for label, _ in LOG_LEVELS)
+    return found
+
+
+def log_scale(forecasts: dict[str, list[Forecast]], winner: str) -> dict[str, Any]:
+    """The shipped method and the baselines scored on the log scale, in both weightings, with
+    skill against the global median: one minus the loss over the global median's. Descriptive
+    only: from forecasts already drawn, so no random number is used, and it never chooses a
+    method or enters the losses list."""
+    found: dict[str, Any] = {}
+    for name in (winner, *BASELINES):
+        items = forecasts[name]
+        sizes: dict[str, int] = defaultdict(int)
+        for forecast in items:
+            sizes[forecast.session] += 1
+        weightings = {
+            "row": [1.0] * len(items),
+            "session": [1.0 / sizes[f.session] for f in items],
+        }
+        found[name] = {key: _log_losses(items, weights) for key, weights in weightings.items()}
+    for name in found:
+        for weighting, scores in found[name].items():
+            median = found["global-median"][weighting]
+            skills = {
+                f"skill{key.removeprefix('pinball')}": (
+                    1 - scores[key] / median[key] if median[key] else None
+                )
+                for key in ("pinball50", "pinball80", "pinball90", "pinball")
+            }
+            scores.update(skills)
+    return found
+
+
 def _weighted_median(pairs: list[tuple[float, float]]) -> float:
     pairs = sorted(pairs)
     half = sum(weight for _, weight in pairs) / 2
@@ -334,16 +387,25 @@ def _evaluate(
 
 
 def by_week(
-    folds: Sequence[Fold], per_fold: dict[str, list[list[Forecast]]], winner: str, last: str
+    folds: Sequence[Fold],
+    per_fold: dict[str, list[list[Forecast]]],
+    winner: str,
+    last: str,
+    seed: int,
 ) -> list[dict[str, Any]]:
     """The shipped method fold by fold, because a pooled coverage can hide weeks that miss in
-    both directions."""
+    both directions.
+
+    Each week's per-session P80 coverage carries a session-bootstrap interval drawn from a
+    stream named for that week, so adding a week never moves another week's interval."""
     weeks = []
     for i, fold in enumerate(folds):
         if not per_fold[winner][i]:
             continue  # a later week may hold no session of the selection harness
         ours = both_weightings(per_fold[winner][i])
         median = both_weightings(per_fold["global-median"][i])["session"]
+        covered = session_means(per_fold[winner][i], _covered("p80"))
+        rng = random.Random(f"{seed}:week-coverage:{fold.name}")
         weeks.append(
             {
                 "week": fold.name,
@@ -355,6 +417,7 @@ def by_week(
                 "width": ours["session"]["width"],
                 "pinball": ours["session"]["pinball"],
                 "median_pinball": median["pinball"],
+                "coverage80_session_interval": mean_interval(covered, rng),
             }
         )
     return weeks
@@ -628,6 +691,7 @@ def _locked_holdout(
         "tracks": {"pre-run": results},
         "intervals": intervals(forecasts, winner, BASELINES, rng),
         "plans": {name: both_weightings(items)["row"] for name, items in plans.items()},
+        "log_scale": log_scale(forecasts, winner),
     }
     return locked_result, _losses("locked", "pre-run", results, winner)
 
@@ -806,7 +870,8 @@ def run(
                 "intervals": intervals(
                     forecasts, winner, BASELINES, random.Random(f"{seed}:intervals")
                 ),
-                "by_week": by_week([*time, *locked], per_fold, winner, selection_last_week),
+                "by_week": by_week([*time, *locked], per_fold, winner, selection_last_week, seed),
+                "log_scale": log_scale(forecasts, winner),
             }
         },
     }
