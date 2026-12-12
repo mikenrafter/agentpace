@@ -121,3 +121,29 @@ def range_from(model: est.Model, tasks: Sequence[est.Task], seed: int, draws: in
         draws=draws,
         seed=seed,
     )
+
+
+def mixed_counts(model: est.Model, rows: Sequence[Row], tasks: Sequence[est.Task]) -> list[str]:
+    """Ids of the tasks, in plan order, whose range would mix two ways of counting tokens.
+
+    An output rule for `estimate --tokens`, not part of the definition: it reads the fitted model
+    and the rows, and fits and draws nothing. A task counts when both hold:
+
+    - its own cell is thin or unseen by the fit's own rule, `Located.thin`: no node at some level,
+      or an effective size below `est.POOL_MIN`. Then its mean is taken from or shrunk toward a
+      broader node and its residuals are pooled from one, as `locate` reports in `pooled_from`.
+    - the completed runs with a token count under its kind come from more than one harness, whose
+      readers count cached input differently.
+    """
+    harnesses: dict[str, set[str]] = {}
+    for row in rows:
+        if recorded(row):
+            harnesses.setdefault(row["task_kind"], set()).add(row["harness"])
+    found: list[str] = []
+    for task in tasks:
+        cell = model.locate(
+            {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
+        )
+        if cell.thin and len(harnesses.get(task.kind, set())) > 1 and task.id not in found:
+            found.append(task.id)
+    return found
