@@ -29,6 +29,10 @@ NOT_GIVEN_TAIL = (
     " fall in cells with too few runs, and the broader runs they lean on come from harnesses "
     "whose readers count cached input differently, so a range would mix two counts."
 )
+ONE_NOT_GIVEN_TAIL = (
+    " falls in a cell with too few runs, and the broader runs it leans on come from harnesses "
+    "whose readers count cached input differently, so a range would mix two counts."
+)
 LINE_ONE_TAIL = (
     " (input plus output tokens as each harness's reader counted them; the readers differ on "
     "cached input, so counts from different harnesses do not compare)"
@@ -268,13 +272,17 @@ class Guard(Run):
 
     def test_one_id_alone(self):
         plan = self.plan({"id": "a", "kind": "feature", "model": "gpt-new"})
-        self.assertEqual(self.added(plan), [f"Tokens for the plan: not given. a{NOT_GIVEN_TAIL}"])
+        self.assertEqual(
+            self.added(plan), [f"Tokens for the plan: not given. a{ONE_NOT_GIVEN_TAIL}"]
+        )
 
     def test_an_unseen_kind_reads_every_run_with_a_count(self):
         # No run of kind refactor has a token count, so its mean comes from all of them, and
         # here those hold Claude Code and Codex runs.
         plan = self.plan({"id": "r", "kind": "refactor"})
-        self.assertEqual(self.added(plan), [f"Tokens for the plan: not given. r{NOT_GIVEN_TAIL}"])
+        self.assertEqual(
+            self.added(plan), [f"Tokens for the plan: not given. r{ONE_NOT_GIVEN_TAIL}"]
+        )
         self.assertEqual(self.added_json(plan), {"tokens": None, "tokens_withheld_for": ["r"]})
 
     def test_an_unseen_kind_under_one_harness_keeps_the_range(self):
@@ -283,6 +291,23 @@ class Guard(Run):
         plan = self.plan({"id": "r", "kind": "refactor"})
         self.assertTrue(self.added(plan)[0].startswith("Tokens for the plan: P50 "))
         self.assertEqual(set(self.added_json(plan)), {"tokens"})
+
+    def test_the_guard_reads_the_token_fit_not_the_duration_fit(self):
+        # Runs on a second model, enough for a duration cell of their own, but with no token
+        # count: in the token fit that cell is unseen and leans on the mixed feature runs.
+        self.rows = self.rows + [
+            dict(item, model="claude-sonnet-5-5", batch="d" + item["batch"][1:], tokens=0)
+            for item in claude_rows()
+            if item["task_kind"] == "feature"
+        ]
+        schema.write_rows(self.data, self.rows)
+        task = {"id": "s", "kind": "feature", "model": "claude-sonnet-5-5"}
+        query = {"task_kind": "feature", "risk": "normal", "model": "claude-sonnet-5-5"}
+        self.assertFalse(est.fit(self.rows).locate(query).thin)
+        self.assertTrue(tokens.fit(self.rows).locate(query).thin)
+        self.assertEqual(
+            self.added(self.plan(task)), [f"Tokens for the plan: not given. s{ONE_NOT_GIVEN_TAIL}"]
+        )
 
     def test_a_cell_that_stands_alone_keeps_the_range(self):
         plan = self.plan({"id": "a", "kind": "feature"}, {"id": "b", "kind": "feature"})
