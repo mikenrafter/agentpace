@@ -14,6 +14,7 @@ agentpace [--version] <command> [options]
 | [`label`](#label) | Correct the kind or risk of one run |
 | [`estimate`](#estimate) | P50/P80/P90 for a plan of tasks |
 | [`compare`](#compare) | Two plans' P50/P80/P90 side by side, on the same data |
+| [`convert`](#convert) | Print another tool's task file as an agentpace plan; writes nothing |
 | [`score`](#score) | Score a recorded forecast, or show how your forecasts held up |
 | [`remaining`](#remaining) | Cut a recorded forecast at the time already elapsed; records nothing |
 | [`turns`](#turns) | Measure how long you wait between agent turns, kept local |
@@ -389,6 +390,35 @@ The table is a scenario difference between two plans on the same data, not a pro
 These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences.
 
 With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` and `own_runs` when they are shown. The comparison itself is text only.
+
+## convert
+
+```text
+agentpace convert task-master FILE --kind KIND [--kind-map ID=KIND]... [--model MODEL] [--agent-cap N] [--tag NAME]
+```
+
+Reads a [task-master](https://docs.task-master.dev/capabilities/task-structure) `tasks.json` and prints an agentpace plan, in the [plan format](#plan-json), on stdout: `agentpace convert task-master tasks.json --kind feature > plan.json`, then `agentpace estimate plan.json`. `estimate` still reads that one plan format and nothing else. `convert` writes no file, records nothing and reads nothing from `~/.agentpace`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `task-master` | none | The tool the file comes from; the only one read. |
+| `FILE` | none | Its task file, UTF-8 JSON. |
+| `--kind KIND` | required | The kind of every task, one of the kinds `estimate` accepts. No kind is guessed from a title. |
+| `--kind-map ID=KIND` | none | Another kind for the task with that id. Repeatable. An id that is no task in the list is refused. |
+| `--model MODEL` | none | Written as the plan's `model`. Left out of the plan when not given. |
+| `--agent-cap N` | none | Written as the plan's `agent_cap`, 1 or more. Left out when not given, so `estimate` takes 1. |
+| `--tag NAME` | `master` | The tag whose tasks are read, in a tagged file. |
+
+From each task it reads `id`, `dependencies` and `status`, and counts `subtasks`; titles, descriptions, details, test strategies and every other field are never read, so none can reach the output or a message. Both of task-master's layouts are read: an object keyed by tag name, each tag holding a `tasks` list, and the older untagged file with a top-level `tasks` list, which task-master reads as the `master` tag. In an untagged file, a `--tag` other than `master` is refused.
+
+- Each task becomes `{"id": ..., "kind": ...}`, in file order, with `depends_on` when it keeps a link. An integer id or link is written as its string form, so `1` and `"1"` are the same task. A missing or `null` `dependencies` reads as no link.
+- Tasks whose `status` is `done` or `cancelled` are left out, and so is every link to them. Every other status, `pending`, `in-progress`, `review` and `deferred` among them, stays in the plan.
+- A task's subtasks are not read: each task is one agent task in the plan.
+- A link from a task kept in the plan to an id that is no top-level task in the list, such as a subtask's `1.2` or a deleted task, is refused, by count: dropping it would shorten the critical path unseen, and keeping it would give a plan `estimate` refuses. A task left out never enters the plan, so its own links are not checked.
+
+stderr: one line, `left out N tasks marked done or cancelled; M subtask lists were not read`, where M counts the tasks kept in the plan that hold a non-empty `subtasks` list. A count of one reads `1 task` and `1 subtask list was not read`.
+
+Refused with exit 2, in one line that names a task by its position (`task #2: ...`) and a problem by a count, never by the file's text, and never echoing `--tag`: a file that is not valid JSON, nested too deeply to read, or not a JSON object; a tag that is missing (`no tag by that name in the file`) or holds no `tasks` list; an empty task list (`the task list is empty: no task to estimate`); a task with no integer or string id; `dependencies` that are not a list of ids; a `status` that is not a string; a repeated id; an unknown link from a task kept; a cycle; and a list whose every task is done or cancelled. The plan printed passes the checks `estimate` makes.
 
 ## score
 
