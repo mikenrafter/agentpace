@@ -180,18 +180,21 @@ def plan_json(
     plan: PlanRange, idle_cap: dict[str, Any] | None = None, tokens: TokenPart | None = None
 ) -> str:
     """The JSON form. `idle_cap`, when given, is added as one top-level key of that name, and
-    `tokens`, given only with `--tokens`, as the last key."""
+    `tokens`, given only with `--tokens`, after it, with `tokens_withheld_for` directly after
+    `tokens` when the guard withheld the range."""
     data = plan_dict(plan)
     if idle_cap is not None:
         data["idle_cap"] = idle_cap
     if tokens is not None:
         data["tokens"] = tokens_dict(tokens)
+        if tokens.found is None and tokens.mixed:
+            data["tokens_withheld_for"] = list(tokens.mixed)
     return json.dumps(data, indent=2)
 
 
 @dataclasses.dataclass(frozen=True)
 class TokenPart:
-    """What `estimate --tokens` adds after everything else: a range, or why none is given."""
+    """What `estimate --tokens` adds after the plan's output: a range, or why none is given."""
 
     found: TokenRange | None = None
     mixed: tuple[str, ...] = ()  # tasks the guard withheld the range for, in plan order
@@ -227,14 +230,14 @@ TOKENS_NOT_A_COST = (
 
 
 def tokens_text(part: TokenPart) -> str:
-    """The token lines, printed last and only with `--tokens`, after one empty line."""
+    """The token lines, only with `--tokens`, after the plan's output and one empty line."""
     found = part.found
     if found is None and part.mixed:
         *first, last = part.mixed
         ids = f"{', '.join(first)} and {last}" if first else last
         lines = [
             f"Tokens for the plan: not given. {ids} fall in cells with too few "
-            "runs, and the broader runs of that kind come from harnesses whose readers count "
+            "runs, and the broader runs they lean on come from harnesses whose readers count "
             "cached input differently, so a range would mix two counts."
         ]
     elif found is None:

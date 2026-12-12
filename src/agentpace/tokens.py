@@ -133,17 +133,19 @@ def mixed_counts(model: est.Model, rows: Sequence[Row], tasks: Sequence[est.Task
       or an effective size below `est.POOL_MIN`. Then its mean is taken from or shrunk toward a
       broader node and its residuals are pooled from one, as `locate` reports in `pooled_from`.
     - the completed runs with a token count under its kind come from more than one harness, whose
-      readers count cached input differently.
+      readers count cached input differently. A kind with no such run reads all of them, since
+      its mean comes from there.
     """
     harnesses: dict[str, set[str]] = {}
     for row in rows:
         if recorded(row):
             harnesses.setdefault(row["task_kind"], set()).add(row["harness"])
+    every = set().union(*harnesses.values())
     found: list[str] = []
     for task in tasks:
         cell = model.locate(
             {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
         )
-        if cell.thin and len(harnesses.get(task.kind, set())) > 1 and task.id not in found:
+        if cell.thin and len(harnesses.get(task.kind, every)) > 1 and task.id not in found:
             found.append(task.id)
     return found

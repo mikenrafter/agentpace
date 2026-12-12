@@ -980,8 +980,8 @@ def build_parser() -> argparse.ArgumentParser:
     estimate_cmd.add_argument(
         "--tokens",
         action="store_true",
-        help="also print a token range for the plan, last: a second target, never a duration, "
-        "a cost or a share of a usage window",
+        help="also print a token range for the plan, after its output: a second target, never a "
+        "duration, a cost or a share of a usage window",
     )
     # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
     estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)
