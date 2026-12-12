@@ -421,6 +421,12 @@ class Refusals(Temp):
         self.assertIn("not valid JSON", self.refused(raw=f"[{MARKER}".encode()))
         self.assertIn("not valid JSON", self.refused(raw=b"\xff\xfe\x00[" + MARKER.encode()))
 
+    def test_a_file_nested_too_deep_to_parse(self):
+        deep = "[" * 100_000 + "]" * 100_000
+        self.assertIn("not valid JSON", self.refused(raw=deep.encode()))
+        inside = json.dumps([{"title": MARKER}])[:-2] + ', "body": ' + deep + "}]"
+        self.assertIn("not valid JSON", self.refused(raw=inside.encode()))
+
     def test_a_file_that_is_not_a_json_list(self):
         for document in ({"pullRequests": [MARKER]}, MARKER, 3, None):
             with self.subTest(document=document):

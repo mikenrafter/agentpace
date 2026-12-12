@@ -184,8 +184,8 @@ def latency(path: Path, branches: Sequence[str] = (), authors: Sequence[str] = (
         document = json.loads(path.read_bytes())
     except OSError:
         raise ValueError("--prs: the file cannot be read") from None
-    except ValueError:
-        # Covers JSONDecodeError and UnicodeDecodeError; neither message is repeated.
+    except (ValueError, RecursionError):
+        # JSONDecodeError, UnicodeDecodeError, and nesting too deep to parse; no message repeated.
         raise ValueError("--prs: the file is not valid JSON") from None
     if not isinstance(document, list):
         raise ValueError(f"--prs: the file is not a JSON list; {EXPORT_HINT}")
