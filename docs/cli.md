@@ -251,9 +251,10 @@ The range is the definition fixed before any token forecast was scored: the `shr
 
 The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above.
 
-No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them:
+No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them. With one task, and with two or more (`a and b`, `a, b and c`):
 
 ```text
+Tokens for the plan: not given. <id> falls in a cell with too few runs, and the broader runs it leans on come from harnesses whose readers count cached input differently, so a range would mix two counts.
 Tokens for the plan: not given. <ids> fall in cells with too few runs, and the broader runs they lean on come from harnesses whose readers count cached input differently, so a range would mix two counts.
 ```
 
