@@ -557,7 +557,9 @@ class Estimate(Home):
                 shown = json.loads(out)
                 self.assertEqual(shown["idle_cap"], expected)
                 self.assertEqual(list(shown)[-1], "idle_cap")
-                self.assertEqual(set(shown) - {"idle_cap"}, set(est.PlanRange.__dataclass_fields__))
+                self.assertEqual(
+                    set(shown) - {"idle_cap", "own_runs"}, set(est.PlanRange.__dataclass_fields__)
+                )
 
     def test_a_store_of_published_rows_reads_as_900_s(self):
         schema.write_rows(self.store, published_rows())
