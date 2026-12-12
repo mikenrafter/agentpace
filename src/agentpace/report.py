@@ -86,16 +86,21 @@ def _week_section(weeks: Sequence[dict[str, Any]], winner: str, last: str) -> li
         "",
         f"The pooled numbers above average over weeks that miss in both directions, so here is "
         f"`{winner}` fold by fold. Weeks up to {last} chose the method. Later weeks are the "
-        "locked holdout. Pinball is session-weighted.",
+        "locked holdout. Pinball is session-weighted. The 95% interval on a week's per-session "
+        "P80 coverage is a bootstrap over that week's sessions, not an exact binomial one: a "
+        "session's coverage is a fraction of its runs, and runs in one session are not "
+        "independent.",
         "",
-        "| Week | Period | Sessions | Runs | P80 cov., per session | P80 cov., per run | "
-        "P90/P50 | Pinball | Global-median pinball |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Week | Period | Sessions | Runs | P80 cov., per session | 95% interval | "
+        "P80 cov., per run | P90/P50 | Pinball | Global-median pinball |",
+        "|---|---|---:|---:|---:|---|---:|---:|---:|---:|",
     ]
     for w in weeks:
+        low, high = w["coverage80_session_interval"]
         lines.append(
             f"| {w['week']} | {w['period']} | {w['sessions']} | {w['rows']:,} | "
-            f"{w['coverage80_session']:.0f}% | {w['coverage80_row']:.0f}% | {w['width']:.1f}x | "
+            f"{w['coverage80_session']:.0f}% | {low:.0f}% to {high:.0f}% | "
+            f"{w['coverage80_row']:.0f}% | {w['width']:.1f}x | "
             f"{w['pinball']:.0f} | {w['median_pinball']:.0f} |"
         )
     lines.append("")
@@ -419,6 +424,63 @@ def _harness_section(harness: dict[str, Any], split: dict[str, Any], winner: str
     return [*lines, ""]
 
 
+def _skill(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
+def _log_rows(found: dict[str, Any], weighting: str) -> list[str]:
+    lines = [
+        "| Method | Loss at 0.5 | Loss at 0.8 | Loss at 0.9 | Loss, summed | Skill at 0.5 | "
+        "Skill at 0.8 | Skill at 0.9 | Skill, summed |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name, scores in found.items():
+        m = scores[weighting]
+        lines.append(
+            f"| {name} | {m['pinball50']:.3f} | {m['pinball80']:.3f} | {m['pinball90']:.3f} | "
+            f"{m['pinball']:.3f} | {_skill(m['skill50'])} | {_skill(m['skill80'])} | "
+            f"{_skill(m['skill90'])} | {_skill(m['skill'])} |"
+        )
+    return lines
+
+
+def _log_period(title: str, found: dict[str, Any]) -> list[str]:
+    return [
+        f"{title} Each session counts equally:",
+        "",
+        *_log_rows(found, "session"),
+        "",
+        "Each run counts equally:",
+        "",
+        *_log_rows(found, "row"),
+        "",
+    ]
+
+
+def _log_section(time: dict[str, Any], locked: dict[str, Any]) -> list[str]:
+    lines = [
+        "## Loss on the log scale",
+        "",
+        "Pinball in seconds lets the longest runs carry most of the score. Here the same "
+        "forecasts are scored on the log of the duration instead, so a forecast off by the same "
+        "factor costs the same whether the run took a minute or an hour. The loss is in "
+        "natural-log units, at 0.5, 0.8 and 0.9 and summed. Skill is one minus a method's loss "
+        "over the global median's: 0 is no better than the global median, above 0 is better, "
+        "below 0 is worse. These numbers describe the forecasts already drawn for the tables "
+        "above, on the same sessions. They never choose the method, and they are not counted "
+        'under "Where agentpace loses".',
+        "",
+    ]
+    lines += _log_period(f"Selection folds, weeks {', '.join(time['folds'])}.", time["log_scale"])
+    if locked["status"] != "ok":
+        status = locked["status"]
+        return [*lines, f"Locked holdout: {status}.", ""]
+    lines += _log_period(
+        f"Locked holdout, weeks {', '.join(locked['folds'])}.", locked["log_scale"]
+    )
+    return lines
+
+
 def _loss_section(losses: Sequence[dict[str, Any]], winner: str) -> list[str]:
     lines = [
         "## Where agentpace loses",
@@ -518,6 +580,7 @@ def markdown(report: dict[str, Any]) -> str:
     lines += _plan_section(stored["plans"])
     lines += _project_plan_section(stored["project_plans"], data["contributors"])
     lines += _locked_section(stored["locked"], winner, last)
+    lines += _log_section(stored["splits"]["time"], stored["locked"])
     lines += _loss_section(report["losses"], winner)
     baselines = (
         "## Baselines",
