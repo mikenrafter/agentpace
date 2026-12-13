@@ -13,6 +13,7 @@ the simpler candidate. Every other number is reported whether it flatters the pr
 
 from __future__ import annotations
 
+import bisect
 import math
 import random
 import statistics
@@ -22,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agentpace import estimate as est
+from agentpace import tokens as tok
 from agentpace.schema import Row
 
 MIN_TRAIN_ROWS = 200
@@ -65,6 +67,16 @@ ROUNDS = {
 
 BASELINES = ("human-guess", "fixed-rounds", "rounds-oracle", "global-median")
 ERROR_METRICS = ("mape", "mdape", "male", "pinball")
+# The calibration section's levels, labelled in percent. 0.5, 0.8 and 0.9 are the three above.
+CALIBRATION_LEVELS = tuple(
+    (str(level), level / 100) for level in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95)
+)
+# The PIT bins' inner edges, 0.1 to 0.9. A PIT equal to an edge falls in the bin above it.
+PIT_EDGES = tuple(tenth / 10 for tenth in range(1, 10))
+# The last week of published rows when the token definition was fixed. Later weeks are its
+# forward test.
+TOKENS_PUBLIC_LAST_WEEK = "2026-W49"
+TOKEN_SCORES = ("coverage50", "coverage80", "coverage90", "width", "pinball")
 
 
 @dataclass(frozen=True)
@@ -75,6 +87,10 @@ class Forecast:
     actual: float
     session: str
     harness: str = "claude-code"
+    # Added in 0.19.0 for the calibration section, from the draws the three quantiles above came
+    # from. A forecast that is one number or three has no draws, so these stay empty.
+    pit: float | None = None  # share of the simulated durations at or under the actual
+    levels: tuple[float, ...] = ()  # the forecast at each of CALIBRATION_LEVELS
 
 
 @dataclass(frozen=True)
@@ -132,16 +148,22 @@ def group_folds(rows: Sequence[Row], field: str, minimum: int) -> list[Fold]:
 def _candidate(method: str, use_size: bool) -> Callable[[Fold, random.Random], list[Forecast]]:
     def predict(fold: Fold, rng: random.Random) -> list[Forecast]:
         model = est.fit(fold.train, method, use_size)
-        cache: dict[tuple[str, ...], tuple[float, float, float]] = {}
+        cache: dict[tuple[str, ...], tuple[list[float], tuple[float, ...]]] = {}
         forecasts = []
         for row in _completed(fold.test):
             query = {name: row[name] for name in ("task_kind", "risk", "model", "size")}
             key = tuple(query.values())
             if key not in cache:
-                cache[key] = est.cell_quantiles(model, query, CELL_DRAWS, rng)
-            p50, p80, p90 = cache[key]
+                # The draws `est.cell_quantiles` reads, with the same random calls in the same
+                # order, kept so the calibration section can read more than three quantiles.
+                draws = est.cell_distribution(model, query, CELL_DRAWS, rng)
+                cache[key] = draws, tuple(est.quantile(draws, q) for _, q in CALIBRATION_LEVELS)
+            draws, levels = cache[key]
+            p50, p80, p90 = (est.quantile(draws, q) for q in est.QUANTILES)
+            actual = row["duration_s"]
+            pit = bisect.bisect_right(draws, actual) / len(draws)
             forecasts.append(
-                Forecast(p50, p80, p90, row["duration_s"], row["batch"], row["harness"])
+                Forecast(p50, p80, p90, actual, row["batch"], row["harness"], pit, levels)
             )
         return forecasts
 
@@ -187,6 +209,127 @@ def pinball_sum(forecast: Forecast) -> float:
         + _pinball(forecast, forecast.p80, 0.8)
         + _pinball(forecast, forecast.p90, 0.9)
     )
+
+
+LOG_LEVELS = (("50", 0.5), ("80", 0.8), ("90", 0.9))
+
+
+def _log_pinball(forecast: Forecast, predicted: float, q: float) -> float:
+    """Pinball loss on the log of the duration, so a forecast off by the same factor costs the
+    same whatever the run's length."""
+    gap = math.log(forecast.actual) - math.log(predicted)
+    return max(q * gap, (q - 1) * gap)
+
+
+def _log_losses(forecasts: Sequence[Forecast], weights: Sequence[float]) -> dict[str, float]:
+    total = sum(weights)
+    found = {
+        f"pinball{label}": sum(
+            w * _log_pinball(f, getattr(f, f"p{label}"), q)
+            for f, w in zip(forecasts, weights, strict=True)
+        )
+        / total
+        for label, q in LOG_LEVELS
+    }
+    found["pinball"] = sum(found[f"pinball{label}"] for label, _ in LOG_LEVELS)
+    return found
+
+
+def log_scale(forecasts: dict[str, list[Forecast]], winner: str) -> dict[str, Any]:
+    """The shipped method and the baselines scored on the log scale, in both weightings, with
+    skill against the global median: one minus the loss over the global median's. Descriptive
+    only: from forecasts already drawn, so no random number is used, and it never chooses a
+    method or enters the losses list."""
+    found: dict[str, Any] = {}
+    for name in (winner, *BASELINES):
+        items = forecasts[name]
+        sizes: dict[str, int] = defaultdict(int)
+        for forecast in items:
+            sizes[forecast.session] += 1
+        weightings = {
+            "row": [1.0] * len(items),
+            "session": [1.0 / sizes[f.session] for f in items],
+        }
+        found[name] = {key: _log_losses(items, weights) for key, weights in weightings.items()}
+    for name in found:
+        for weighting, scores in found[name].items():
+            median = found["global-median"][weighting]
+            skills = {
+                f"skill{key.removeprefix('pinball')}": (
+                    1 - scores[key] / median[key] if median[key] else None
+                )
+                for key in ("pinball50", "pinball80", "pinball90", "pinball")
+            }
+            scores.update(skills)
+    return found
+
+
+def _weightings(items: Sequence[Forecast]) -> dict[str, list[float]]:
+    sizes: dict[str, int] = defaultdict(int)
+    for forecast in items:
+        sizes[forecast.session] += 1
+    return {"row": [1.0] * len(items), "session": [1.0 / sizes[f.session] for f in items]}
+
+
+def _share(hits: Sequence[bool], weights: Sequence[float]) -> float:
+    """The weighted share of forecasts where `hits` holds, in percent."""
+    return 100 * (sum(w for hit, w in zip(hits, weights, strict=True) if hit) / sum(weights))
+
+
+def _deciles(forecasts: dict[str, list[Forecast]], names: Sequence[str]) -> dict[str, Any]:
+    """P80 coverage within each tenth of the actual durations, every run counting equally.
+
+    The runs are grouped by their outcome, so this shows where misses fall, not a coverage a
+    forecast could promise. A run equal to an edge falls in the decile below it."""
+    actuals = sorted(f.actual for f in forecasts[names[0]])
+    edges = [est.quantile(actuals, tenth / 10) for tenth in range(1, 10)]
+    rows = [0] * 10
+    for value in actuals:
+        rows[bisect.bisect_left(edges, value)] += 1
+    coverage: dict[str, list[float | None]] = {}
+    for name in names:
+        bins: list[list[bool]] = [[] for _ in range(10)]
+        for f in forecasts[name]:
+            bins[bisect.bisect_left(edges, f.actual)].append(f.actual <= f.p80)
+        coverage[name] = [_share(hits, [1.0] * len(hits)) if hits else None for hits in bins]
+    return {"edges": edges, "rows": rows, "coverage80": coverage}
+
+
+def calibration(forecasts: dict[str, list[Forecast]], winner: str) -> dict[str, Any]:
+    """The shipped method's PIT in ten bins and its coverage at ten levels, in both weightings;
+    each one-number baseline's coverage, which is the same at every level; and P80 coverage by
+    decile of the actual duration for all of them.
+
+    A method gets a PIT and levels only when its forecasts carry the draws they came from. A
+    baseline gives one number for every quantile, so it has neither. Descriptive only: from
+    forecasts already drawn, so no random number is used, and it never chooses a method or enters
+    the losses list."""
+    names = (winner, *BASELINES)
+    found: dict[str, Any] = {"pit": {}, "levels": {}, "at_point": {}}
+    for name in names:
+        items = forecasts[name]
+        weightings = _weightings(items)
+        pits = [f.pit for f in items if f.pit is not None and f.levels]
+        if items and len(pits) == len(items):
+            bins = [bisect.bisect_right(PIT_EDGES, pit) for pit in pits]
+            found["pit"][name] = {
+                key: [_share([b == i for b in bins], weights) for i in range(10)]
+                for key, weights in weightings.items()
+            }
+            found["levels"][name] = {
+                key: {
+                    label: _share([f.actual <= f.levels[i] for f in items], weights)
+                    for i, (label, _) in enumerate(CALIBRATION_LEVELS)
+                }
+                for key, weights in weightings.items()
+            }
+        elif all(f.p50 == f.p80 == f.p90 for f in items):
+            found["at_point"][name] = {
+                key: _share([f.actual <= f.p50 for f in items], weights)
+                for key, weights in weightings.items()
+            }
+    found["deciles"] = _deciles(forecasts, names)
+    return found
 
 
 def _weighted_median(pairs: list[tuple[float, float]]) -> float:
@@ -334,16 +477,25 @@ def _evaluate(
 
 
 def by_week(
-    folds: Sequence[Fold], per_fold: dict[str, list[list[Forecast]]], winner: str, last: str
+    folds: Sequence[Fold],
+    per_fold: dict[str, list[list[Forecast]]],
+    winner: str,
+    last: str,
+    seed: int,
 ) -> list[dict[str, Any]]:
     """The shipped method fold by fold, because a pooled coverage can hide weeks that miss in
-    both directions."""
+    both directions.
+
+    Each week's per-session P80 coverage carries a session-bootstrap interval drawn from a
+    stream named for that week, so adding a week never moves another week's interval."""
     weeks = []
     for i, fold in enumerate(folds):
         if not per_fold[winner][i]:
             continue  # a later week may hold no session of the selection harness
         ours = both_weightings(per_fold[winner][i])
         median = both_weightings(per_fold["global-median"][i])["session"]
+        covered = session_means(per_fold[winner][i], _covered("p80"))
+        rng = random.Random(f"{seed}:week-coverage:{fold.name}")
         weeks.append(
             {
                 "week": fold.name,
@@ -355,6 +507,7 @@ def by_week(
                 "width": ours["session"]["width"],
                 "pinball": ours["session"]["pinball"],
                 "median_pinball": median["pinball"],
+                "coverage80_session_interval": mean_interval(covered, rng),
             }
         )
     return weeks
@@ -628,6 +781,7 @@ def _locked_holdout(
         "tracks": {"pre-run": results},
         "intervals": intervals(forecasts, winner, BASELINES, rng),
         "plans": {name: both_weightings(items)["row"] for name, items in plans.items()},
+        "log_scale": log_scale(forecasts, winner),
     }
     return locked_result, _losses("locked", "pre-run", results, winner)
 
@@ -759,6 +913,162 @@ def project_plans(
     }
 
 
+def token_forecasts(
+    folds: Sequence[Fold], seed: int, harness: str | None = None
+) -> tuple[dict[str, list[Forecast]], dict[str, list[Forecast]], list[str]]:
+    """Token forecasts per run and per whole session, each beside the global median.
+
+    Each fold fits `tok.fit` on its training rows. A held-out run is a one-task plan; a held-out
+    session with at least `est.MIN_SESSION_RUNS` scored runs is a plan of those runs, and its
+    actual is their sum. Only completed runs that recorded tokens are scored, of `harness` when
+    one is given. The global median is the training median per run, times the runs for a session.
+    Every plan seeds its own `f"{seed}:tokens"` stream, as `tok.forecast` does, so no duration
+    stream is touched. A fold whose training rows hold too few recorded runs is skipped, and so
+    is one with no run to score; the names of the folds fitted and scored are returned last."""
+    runs: dict[str, list[Forecast]] = {"agentpace": [], "global-median": []}
+    names: list[str] = []
+    sessions: dict[str, list[Forecast]] = {"agentpace": [], "global-median": []}
+    for fold in folds:
+        try:
+            model = tok.fit(fold.train)
+        except ValueError:
+            continue
+        trained = sorted(float(row["tokens"]) for row in fold.train if tok.recorded(row))
+        median = est.quantile(trained, 0.5)
+        scored = [
+            row
+            for row in fold.test
+            if tok.recorded(row) and (harness is None or row["harness"] == harness)
+        ]
+        if not scored:
+            continue
+        names.append(fold.name)
+        cache: dict[tuple[str, ...], tok.TokenRange] = {}
+        for row in scored:
+            key = (row["task_kind"], row["risk"], row["model"])
+            if key not in cache:
+                task = est.Task("1", row["task_kind"], row["risk"], model=row["model"])
+                cache[key] = tok.range_from(model, [task], seed, CELL_DRAWS)
+            found = cache[key]
+            actual = float(row["tokens"])
+            runs["agentpace"].append(
+                Forecast(found.p50, found.p80, found.p90, actual, row["batch"], row["harness"])
+            )
+            runs["global-median"].append(
+                Forecast(median, median, median, actual, row["batch"], row["harness"])
+            )
+        for batch, members in sorted(_sessions(scored).items()):
+            if len(members) < est.MIN_SESSION_RUNS:
+                continue
+            tasks = [
+                est.Task(str(i), row["task_kind"], row["risk"], model=row["model"])
+                for i, row in enumerate(members)
+            ]
+            found = tok.range_from(model, tasks, seed, PLAN_DRAWS)
+            actual = float(sum(row["tokens"] for row in members))
+            sessions["agentpace"].append(Forecast(found.p50, found.p80, found.p90, actual, batch))
+            guess = median * len(members)
+            sessions["global-median"].append(Forecast(guess, guess, guess, actual, batch))
+    return runs, sessions, names
+
+
+def _token_scores(
+    forecasts: dict[str, list[Forecast]], weightings: Sequence[str], rng: random.Random
+) -> dict[str, Any]:
+    results = {
+        name: {
+            weighting: {key: found[key] for key in TOKEN_SCORES}
+            for weighting, found in both_weightings(items).items()
+            if weighting in weightings
+        }
+        for name, items in forecasts.items()
+    }
+    return {
+        "results": results,
+        "intervals": intervals(forecasts, "agentpace", ["global-median"], rng),
+    }
+
+
+def token_period(
+    folds: Sequence[Fold], seed: int, harness: str | None, period: str
+) -> dict[str, Any]:
+    """Per-run and whole-session token scores over `folds`, each interval on a stream of its own.
+    Only the folds fitted and scored are listed."""
+    runs, sessions, names = token_forecasts(folds, seed, harness)
+    found: dict[str, Any] = {"folds": names}
+    if not runs["agentpace"]:
+        return {**found, "status": "could not run (no scored run recorded tokens)"}
+    found["status"] = "ok"
+    found["runs"] = {
+        "rows": len(runs["agentpace"]),
+        "sessions": len({f.session for f in runs["agentpace"]}),
+        **_token_scores(
+            runs, ("row", "session"), random.Random(f"{seed}:tokens-intervals:{period}:runs")
+        ),
+    }
+    if not sessions["agentpace"]:
+        found["sessions"] = {"sessions": 0}
+        return found
+    found["sessions"] = {
+        "sessions": len(sessions["agentpace"]),
+        **_token_scores(
+            sessions, ("row",), random.Random(f"{seed}:tokens-intervals:{period}:sessions")
+        ),
+    }
+    return found
+
+
+def token_medians(rows: Sequence[Row]) -> dict[str, float]:
+    """The median run's tokens per harness, over the runs a token fit could use, by harness
+    name. Each harness's reader counts tokens its own way, so the report prints these side by
+    side. Counting only: no random number is used."""
+    counts: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if tok.recorded(row):
+            counts[row["harness"]].append(float(row["tokens"]))
+    return {name: est.quantile(sorted(counts[name]), 0.5) for name in sorted(counts)}
+
+
+def token_shared_models(rows: Sequence[Row]) -> list[str]:
+    """Models with runs a token fit could use from more than one harness, by name. Where there
+    is none, the model level keeps each harness's counts apart."""
+    harnesses: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        if tok.recorded(row):
+            harnesses[row["model"]].add(row["harness"])
+    return sorted(model for model, found in harnesses.items() if len(found) > 1)
+
+
+def token_report(
+    time: Sequence[Fold],
+    locked: Sequence[Fold],
+    locked_status: str,
+    seed: int,
+    harness: str | None,
+    rows: Sequence[Row],
+) -> dict[str, Any]:
+    """The token range scored on the folds the durations use. Descriptive only: it never
+    chooses anything and never enters the losses list. The holdout's entry follows its status,
+    as every other holdout number does. The medians per harness were added last, after the
+    scores had been published, so no earlier key moves."""
+    found: dict[str, Any] = {
+        "method": tok.METHOD,
+        "harness": harness or "all",
+        "public_last_week": TOKENS_PUBLIC_LAST_WEEK,
+        "forward_weeks": [
+            fold.name for fold in [*time, *locked] if fold.name > TOKENS_PUBLIC_LAST_WEEK
+        ],
+        "time": token_period(time, seed, harness, "time"),
+    }
+    if locked_status == "ok":
+        found["locked"] = token_period(locked, seed, harness, "locked")
+    found["medians"] = token_medians(rows)
+    shared = token_shared_models(rows)
+    if shared:
+        found["shared_models"] = shared  # only when some model is shared, so no key moves
+    return found
+
+
 def run(
     rows: Sequence[Row], seed: int = SEED, selection_last_week: str = SELECTION_LAST_WEEK
 ) -> dict[str, Any]:
@@ -806,22 +1116,29 @@ def run(
                 "intervals": intervals(
                     forecasts, winner, BASELINES, random.Random(f"{seed}:intervals")
                 ),
-                "by_week": by_week([*time, *locked], per_fold, winner, selection_last_week),
+                "by_week": by_week([*time, *locked], per_fold, winner, selection_last_week, seed),
+                "log_scale": log_scale(forecasts, winner),
             }
         },
     }
     report_losses = _losses("time", "pre-run", pre_run, winner)
     report_losses += _losses("time", "oracle-size", oracle, winner)
+    # Added in 0.19.0 as the report's last key, so no earlier key moves. The holdout's entry
+    # follows its status, as every other holdout number does.
+    calibrated = {"time": calibration(forecasts, winner)}
     if locked:
         later = range(len(time), len(time) + len(locked))
+        held = _pooled(per_fold, later)
         report["locked"], locked_losses = _locked_holdout(
             locked,
-            _pooled(per_fold, later),
+            held,
             winner,
             seed,
             population,
             _pooled(every_fold, later),
         )
+        if report["locked"]["status"] == "ok":
+            calibrated["locked"] = calibration(held, winner)
     else:
         report["locked"] = {
             "status": f"not enough data (no weeks after {selection_last_week} yet)",
@@ -892,5 +1209,11 @@ def run(
         report_losses += _plan_losses("project", report["project_plans"]["results"])
     if report["locked"]["status"] == "ok":
         locked_losses += _plan_losses("locked", report["locked"]["plans"])
+    # Added in 0.19.0 just before the losses, so no earlier key moves and the calibration stays
+    # last. Fitted on copies of the rows with tokens as the target, so no duration number moves.
+    report["tokens"] = token_report(
+        time, locked, report["locked"]["status"], seed, population, rows
+    )
     report["losses"] = report_losses + locked_losses
+    report["calibration"] = calibrated
     return report

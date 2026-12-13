@@ -13,6 +13,7 @@ into seconds only when it parses exactly, by fixed units. No other conversion is
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -22,6 +23,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from agentpace.estimate import quantile
 
 Record = dict[str, Any]
 
@@ -82,10 +85,13 @@ def forecast_record(
     quoted: str | None,
     plan_name: str | None = None,
     revises: str | None = None,
+    totals: Sequence[float] | None = None,
 ) -> Record:
     """`result` is the dict `render.plan_json` prints, so the ledger holds what the user saw.
     `plan_name` and `revises` are kept only when given, so a record without them, and its id,
-    stay what they were before 0.15."""
+    stay what they were before 0.15. `totals`, the sorted simulated plan totals, is kept as their
+    1st to 99th percentiles, to 0.1 s, for `remaining`; a record without it has the fields, and
+    the id, it had before."""
     record: Record = {
         "kind": FORECAST,
         "issued_at": issued_at,
@@ -120,6 +126,8 @@ def forecast_record(
         record["plan_name"] = plan_name
     if revises is not None:
         record["revises"] = revises
+    if totals is not None:
+        record["totals"] = totals_grid(totals)
     record["id"] = record_id(record)
     return record
 
@@ -213,6 +221,7 @@ MIN_RATED = 5
 QUANTILE_KEYS = (("p50", 0.5), ("p80", 0.8), ("p90", 0.9))
 PLAN_BASIS, TASK_BASIS = None, "task"
 NO_TASK_ROW = "that forecast holds no task row to compare one run with; use --actual to attest it"
+NO_RUNS = "that session has no completed local runs; run `agentpace ingest`"
 
 
 class ScoreRefused(ValueError):
@@ -311,7 +320,7 @@ def check_session(
     The session is always one the user named: matching a session by itself stays out. One run
     scores only a forecast whose plan has one task, and its basis is then that task's row."""
     if not rows:
-        raise ScoreRefused("that session has no completed local runs; run `agentpace ingest`")
+        raise ScoreRefused(NO_RUNS)
     basis = PLAN_BASIS
     if len(rows) == 1:
         if plan_tasks(forecast) != 1:
@@ -322,16 +331,29 @@ def check_session(
         if task_row(forecast) is None:
             raise ScoreRefused(NO_TASK_ROW)
         basis = TASK_BASIS
+    return proven_span(forecast, rows, first_start), basis
+
+
+def proven_span(
+    forecast: Mapping[str, Any],
+    rows: Sequence[Mapping[str, Any]],
+    first_start: float | None,
+    *,
+    too_early: str = "so it cannot score it",
+    unproven: str = "use --actual to attest it",
+) -> int:
+    """The span of a named session's completed runs on its own clock, once it is proven to have
+    started after the forecast was issued, or a refusal. `score` and `remaining` both read a
+    session through this one proof: its weeks, and its earliest cached start. `too_early` and
+    `unproven` end two refusals with what the calling command can do; the defaults are `score`'s."""
     issued = parse_issued(forecast["issued_at"])
     if min(row["week"] for row in rows) < iso_week_of(issued):
-        raise ScoreRefused("that session ran before the forecast was issued, so it cannot score it")
+        raise ScoreRefused(f"that session ran before the forecast was issued, {too_early}")
     if first_start is None:
-        raise ScoreRefused(
-            "cannot verify this session started after the forecast; use --actual to attest it"
-        )
+        raise ScoreRefused(f"cannot verify this session started after the forecast; {unproven}")
     if first_start < issued:
         raise ScoreRefused("that session started before the forecast was issued")
-    return session_span(rows), basis
+    return session_span(rows)
 
 
 def _pinball(actual: float, predicted: float, q: float) -> float:
@@ -412,3 +434,125 @@ def summarize(ledger: Ledger) -> Summary:
         verified_rates=_rates(verified),
         attested_rates=_rates(attested),
     )
+
+
+# The time remaining. `remaining` cuts a recorded forecast at the time already elapsed: with p
+# the share of the forecast's simulated totals at or under the elapsed time, the remaining
+# quantile at q is the forecast's quantile at p + q(1 - p), minus the elapsed time, by linear
+# interpolation on the 99 recorded points. Nothing is fitted or drawn, and nothing is recorded:
+# elapsed time never reaches a forecast, a score, the backtest or a published number.
+
+PERCENTILES = tuple(range(1, 100))
+LAST_LEVEL = PERCENTILES[-1] / 100
+NO_TOTALS = (
+    "that forecast holds no simulated totals to cut (an older agentpace recorded it); "
+    "record the plan again with --revises"
+)
+ONE_TASK = (
+    "a plan of one task is one agent run, compared with its task row; "
+    "the time remaining is given for plan totals only"
+)
+
+
+def totals_grid(totals: Sequence[float]) -> list[float]:
+    """The 1st to 99th percentiles of the sorted simulated plan totals, to 0.1 s, read as the
+    plan's P50, P80 and P90 are."""
+    return [round(quantile(totals, level / 100), 1) for level in PERCENTILES]
+
+
+def stored_totals(forecast: Mapping[str, Any]) -> list[float] | None:
+    """The recorded grid, or None when the record holds none that reads as one: 99 finite,
+    non-negative numbers in order."""
+    totals = forecast.get("totals")
+    if not isinstance(totals, list) or len(totals) != len(PERCENTILES):
+        return None
+    if not all(_number(value) for value in totals):
+        return None
+    try:
+        grid = [float(value) for value in totals]
+    except OverflowError:  # an integer too large for a float
+        return None
+    if not all(math.isfinite(value) and value >= 0 for value in grid):
+        return None
+    if any(later < earlier for earlier, later in itertools.pairwise(grid)):
+        return None
+    return grid
+
+
+def cuttable(forecast: Mapping[str, Any]) -> list[float]:
+    """The grid `remaining` cuts, or a refusal: a plan of one task, or a record with no grid."""
+    if plan_tasks(forecast) == 1:
+        raise ScoreRefused(ONE_TASK)
+    grid = stored_totals(forecast)
+    if grid is None:
+        raise ScoreRefused(NO_TOTALS)
+    return grid
+
+
+def session_elapsed(
+    forecast: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], first_start: float | None
+) -> int:
+    """The time elapsed in a session the user named: its completed runs' span on its own clock,
+    with the proof of a session score, and its refusals ending in what `remaining` can do. One
+    completed run is enough here."""
+    if not rows:
+        raise ScoreRefused(NO_RUNS)
+    return proven_span(
+        forecast,
+        rows,
+        first_start,
+        too_early="so the forecast cannot be cut at it",
+        unproven="use --elapsed to give your own figure",
+    )
+
+
+def share_at_or_under(grid: Sequence[float], elapsed_s: float) -> float:
+    """p: the share of the forecast at or under the elapsed time, by linear interpolation between
+    the recorded points, with no total at or under 0 s. Up to 0.99, the last point recorded."""
+    levels = zip(PERCENTILES, grid, strict=True)
+    points = [(0.0, 0.0), *((value, level / 100) for level, value in levels)]
+    share = 0.0
+    for (low_s, low_p), (high_s, high_p) in itertools.pairwise(points):
+        if elapsed_s >= high_s:
+            share = high_p
+            continue
+        if elapsed_s > low_s:
+            share = low_p + (high_p - low_p) * (elapsed_s - low_s) / (high_s - low_s)
+        break
+    return share
+
+
+def grid_quantile(grid: Sequence[float], level: float) -> float:
+    """The forecast's quantile at a level from 0.01 to 0.99, by linear interpolation between the
+    recorded points."""
+    position = min(max(level * 100 - 1, 0.0), len(grid) - 1.0)
+    low = int(position)
+    high = min(low + 1, len(grid) - 1)
+    return grid[low] + (grid[high] - grid[low]) * (position - low)
+
+
+@dataclass(frozen=True)
+class Remaining:
+    """A recorded forecast cut at the time elapsed. `remaining` holds None for a level past the
+    99th percentile; `past_last` says the elapsed time itself is past it."""
+
+    elapsed_s: float
+    past: dict[str, bool]
+    past_last: bool
+    last_s: float
+    longer: float
+    remaining: dict[str, float | None]
+
+
+def cut(forecast: Mapping[str, Any], grid: Sequence[float], elapsed_s: float) -> Remaining:
+    """The remaining quantile at q is the forecast's quantile at p + q(1 - p), minus the elapsed
+    time. No fit and no draw."""
+    past = {key: elapsed_s > forecast[key] for key, _ in QUANTILE_KEYS}
+    share = share_at_or_under(grid, elapsed_s)
+    remaining: dict[str, float | None] = {}
+    for key, q in QUANTILE_KEYS:
+        level = share + q * (1 - share)
+        remaining[key] = (
+            None if level > LAST_LEVEL + 1e-12 else max(0.0, grid_quantile(grid, level) - elapsed_s)
+        )
+    return Remaining(elapsed_s, past, elapsed_s > grid[-1], grid[-1], 1 - share, remaining)

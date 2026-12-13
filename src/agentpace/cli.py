@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import errno
+import io
 import json
 import os
 import sys
@@ -17,16 +18,20 @@ from agentpace import (
     backtest,
     claims,
     clock,
+    convert,
     estimate,
     forecasts,
     ingest,
+    own,
     paths,
+    prs,
     pseudonym,
     render,
     report,
     schema,
     share,
     site,
+    tokens,
     turns,
     validate,
 )
@@ -124,6 +129,27 @@ EXPERIMENTAL_NOTE = (
     "real sessions. Check the rows before sharing them, and report problems at "
     "https://github.com/mohamedzhioua/agentpace/issues"
 )
+
+
+def cmd_plan_hint(args: argparse.Namespace) -> int:
+    """Run from a PreToolUse hook on ExitPlanMode. It must never block or fail the approval.
+
+    So it reads nothing, stdin included: the hook's payload holds the plan, and a plan is
+    content. It prints one JSON object and always exits 0; with no stdout to write to, it gives
+    up quietly. It prints no number, because a plan's task kinds are known only once the model
+    has split it into tasks.
+    """
+    out = sys.stdout
+    try:
+        out.write(render.plan_hint_json() + "\n")
+        out.flush()
+    except Exception as error:  # stdout closed, missing or gone; the hook must still exit 0
+        if isinstance(error, OSError):
+            # Pending bytes would fail again at exit. Send them nowhere, as `main` does.
+            with suppress(Exception):
+                os.dup2(os.open(os.devnull, os.O_WRONLY), out.fileno())
+        sys.stdout = io.StringIO()  # `main` flushes stdout after every command
+    return 0
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
@@ -291,6 +317,24 @@ def _dataset(sources: Sequence[str]) -> list[schema.Row]:
     return rows
 
 
+def _pool(sources: Sequence[str]) -> tuple[list[schema.Row], set[clock.Key]]:
+    """`_dataset`'s rows, and the run keys of the bundled seed's rows among them. With --data the
+    rows were chosen and no key is the seed's. The default pool is read here source by source, so
+    the seed is parsed once: the seed's rows, then your store's over them, one row per run key and
+    the last source winning, in key order, as `schema.read_dataset` pools them."""
+    if sources:
+        return _dataset(sources), set()
+    seed_dir, store = paths.seed_dir(), paths.local_runs()
+    seed = schema.read_dataset([seed_dir]) if seed_dir.exists() else []
+    merged = {schema.dedupe_key(row): row for row in seed}
+    seed_keys = set(merged)
+    if store.exists():
+        merged.update((schema.dedupe_key(row), row) for row in schema.read_dataset([store]))
+    if not merged:
+        raise ValueError("no runs found; run `agentpace ingest` or pass --data")
+    return [merged[key] for key in sorted(merged)], seed_keys
+
+
 def _plan_text(args: argparse.Namespace) -> str:
     if args.example and args.plan is not None:
         raise ValueError("give a plan or --example, not both")
@@ -350,6 +394,34 @@ def _revised_forecast(ref: str) -> str:
     return ref
 
 
+def _token_part(
+    rows: Sequence[schema.Row], tasks: Sequence[estimate.Task], args: argparse.Namespace
+) -> render.TokenPart:
+    """What `--tokens` adds: the token range, or why none is given. Its own fit and its own random
+    stream, so the duration range is the same with or without the flag."""
+    recorded = sum(1 for row in rows if tokens.recorded(row))
+    if recorded < estimate.MIN_ROWS:
+        return render.TokenPart(recorded=recorded)
+    model = tokens.fit(rows)
+    mixed = tokens.mixed_counts(model, rows, tasks)
+    if mixed:
+        return render.TokenPart(mixed=tuple(mixed))
+    return render.TokenPart(
+        found=tokens.range_from(model, tasks, args.seed, args.draws),
+        same_cells=args.method == tokens.METHOD and not args.use_size,
+    )
+
+
+def _pull_requests(args: argparse.Namespace) -> prs.Latency | None:
+    """The user's own pull-request waits, from the file given with --prs; None without it. Read
+    before anything is printed, so a refusal leaves stdout and the ledger untouched."""
+    if args.prs is None:
+        if args.agent_branch or args.agent_author:
+            raise ValueError("--agent-branch and --agent-author need --prs")
+        return None
+    return prs.latency(Path(args.prs), args.agent_branch, args.agent_author)
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     # `--plan` would otherwise stand for `--plan-name` and store a file path as the name.
     if args.plan_flag is not None:
@@ -363,13 +435,14 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         raise ValueError("--plan-name and --revises need --record")
     plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
     revises = None if args.revises is None else _revised_forecast(args.revises)
+    pull_requests = _pull_requests(args)
     text = _plan_text(args)
     try:
         document = json.loads(text)
     except json.JSONDecodeError:
         raise ValueError("the plan is not valid JSON") from None
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
     caps = clock.estimate_caps(args.data)
     # Only the default pool takes in rows unasked; rows passed with --data were chosen.
@@ -382,11 +455,22 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     human = _human_part(Path(args.turns) if args.turns else paths.turns_file())
     if capacity is not None:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
-    plan = estimate.estimate(model, tasks, cap, args.draws, args.seed, human)
+    # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
+    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
+    # Your runs beside the seed's: the default pool only, since rows passed with --data were
+    # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
+    mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
+    token_part = _token_part(rows, tasks, args) if args.tokens else None
     if args.json:
-        print(render.plan_json(plan, caps.as_dict() if caps.shown else None))
+        output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
+        print(output if pull_requests is None else render.with_prs(output, pull_requests))
     else:
-        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None))
+        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
+        if token_part is not None:
+            print(render.tokens_text(token_part))
+        # The user's own waits, last, on lines of their own: never part of the total.
+        if pull_requests is not None:
+            print(f"\n{render.prs_text(pull_requests)}")
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -396,6 +480,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             quoted=args.quoted,
             plan_name=plan_name,
             revises=revises,
+            totals=totals,
         )
         forecasts.append(paths.forecasts_file(), record)
         note = f"recorded forecast {record['id']} in {paths.forecasts_file()}"
@@ -462,7 +547,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
     tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
     tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
-    rows = _dataset(args.data)
+    rows, seed_keys = _pool(args.data)
     caps = clock.estimate_caps(args.data)
     # The rows are shared, so the note is printed once for both sides.
     experimental = None if args.data else _experimental_rows_note(rows)
@@ -472,11 +557,34 @@ def cmd_compare(args: argparse.Namespace) -> int:
     human = _human_part(paths.turns_file())
     plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
     plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    mine = (
+        ((), ())
+        if args.data
+        else (own.beside(tasks_a, rows, seed_keys), own.beside(tasks_b, rows, seed_keys))
+    )
     if args.json:
-        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None))
+        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
     notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
-    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes))
+    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes, mine))
+    return 0
+
+
+def cmd_convert(args: argparse.Namespace) -> int:
+    """Another tool's task file as an agentpace plan, on stdout. Nothing is written or recorded."""
+    kinds = convert.kind_map(args.kind_map)
+    source = Path(args.file)
+    if not source.is_file():
+        raise ValueError("no file at that path")
+    try:
+        document = json.loads(source.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError("the file is not UTF-8 text") from None
+    except (json.JSONDecodeError, RecursionError):  # RecursionError: nested past Python's limit
+        raise ValueError("the file is not valid JSON") from None
+    result = convert.task_master(document, args.kind, kinds, args.model, args.agent_cap, args.tag)
+    print(json.dumps(result.plan, indent=2))
+    print(result.summary(), file=sys.stderr)
     return 0
 
 
@@ -490,10 +598,28 @@ def _session_of(ref: str) -> str:
     return ref.split(":", 1)[0]
 
 
-def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
-    forecast = ledger.forecasts.get(args.id)
+def _recorded(ledger: forecasts.Ledger, key: str) -> forecasts.Record:
+    """The recorded forecast with exactly that id, or a refusal; never a guess."""
+    forecast = ledger.forecasts.get(key)
     if forecast is None:
         raise ValueError("no recorded forecast has that id; see ~/.agentpace/forecasts.jsonl")
+    return forecast
+
+
+def _named_session(ref: str) -> tuple[str, list[schema.Row], float | None, str | None]:
+    """The session the user named, as `score` and `remaining` both read it: its batch, its
+    completed local runs, its earliest cached start, and the store's idle-cap note. Matching uses
+    the batch, never a raw session id, and only the user picks the session."""
+    batch = _session_of(ref)
+    store = paths.local_runs()
+    local = _local_rows()
+    note = clock.session_note(clock.store_cap(store, local), store.name)
+    rows = [r for r in local if r["batch"] == batch and r["outcome"] == "completed"]
+    return batch, rows, _first_cached_start(batch), note
+
+
+def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
+    forecast = _recorded(ledger, args.id)
     if (args.session is None) == (args.actual is None):
         raise ValueError("give --session <ref> or --actual <duration>, not both")
     note = None
@@ -510,13 +636,9 @@ def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
         )
         source = "attested by you"
     else:
-        batch = _session_of(args.session)
-        store = paths.local_runs()
-        local = _local_rows()
-        note = clock.session_note(clock.store_cap(store, local), store.name)
-        rows = [r for r in local if r["batch"] == batch and r["outcome"] == "completed"]
+        batch, rows, first_start, note = _named_session(args.session)
         try:
-            actual, basis = forecasts.check_session(forecast, rows, _first_cached_start(batch))
+            actual, basis = forecasts.check_session(forecast, rows, first_start)
         except forecasts.ScoreRefused as refused:
             raise ValueError(str(refused)) from None
         record = forecasts.score_record(
@@ -562,6 +684,31 @@ def cmd_score(args: argparse.Namespace) -> int:
     if args.session or args.actual:
         raise ValueError("give the forecast id to score")
     print(render.ledger_summary_text(forecasts.summarize(ledger), forecasts.unscored(ledger)))
+    return 0
+
+
+def cmd_remaining(args: argparse.Namespace) -> int:
+    """A recorded forecast cut at the time elapsed. It fits nothing, draws nothing and records
+    nothing: the ledger is only read."""
+    forecast = _recorded(forecasts.read(paths.forecasts_file()), args.id)
+    if (args.session is None) == (args.elapsed is None):
+        raise ValueError("give --session <ref> or --elapsed <duration>, not both")
+    note = None
+    try:
+        grid = forecasts.cuttable(forecast)
+        if args.elapsed is not None:
+            elapsed = forecasts.parse_duration(args.elapsed)
+            if elapsed is None:
+                raise ValueError('--elapsed needs "<number> <unit>", such as "2h" or "45 min"')
+        else:
+            _, rows, first_start, note = _named_session(args.session)
+            elapsed = forecasts.session_elapsed(forecast, rows, first_start)
+    except forecasts.ScoreRefused as refused:
+        raise ValueError(str(refused)) from None
+    if note is not None:
+        print(note, file=sys.stderr)
+    cut = forecasts.cut(forecast, grid, elapsed)
+    print(render.remaining_text(forecast, cut, from_session=args.session is not None))
     return 0
 
 
@@ -799,6 +946,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ingest_cmd.set_defaults(handler=cmd_ingest)
 
+    plan_hint_cmd = commands.add_parser(
+        "plan-hint",
+        help="print a Claude Code PreToolUse hook note for plan approval; reads nothing",
+    )
+    plan_hint_cmd.set_defaults(handler=cmd_plan_hint)
+
     runs_cmd = commands.add_parser("runs", help="list recent local runs and their references")
     runs_cmd.add_argument("--last", type=int, default=20, help="how many (default: %(default)s)")
     runs_cmd.set_defaults(handler=cmd_runs)
@@ -867,6 +1020,34 @@ def build_parser() -> argparse.ArgumentParser:
         help="the id of a recorded forecast this one revises; the original is kept as it was; "
         "needs --record",
     )
+    estimate_cmd.add_argument(
+        "--tokens",
+        action="store_true",
+        help="also print a token range for the plan, after its output: a second target, never a "
+        "duration, a cost or a share of a usage window",
+    )
+    estimate_cmd.add_argument(
+        "--prs",
+        metavar="FILE",
+        help="your merged pull requests, exported with your own `gh pr list --state merged --json "
+        "createdAt,mergedAt,author,headRefName,reviews`: their waits print on lines of their own, "
+        "in calendar time, never added to the range; nothing is recorded",
+    )
+    estimate_cmd.add_argument(
+        "--agent-branch",
+        metavar="PREFIX",
+        action="append",
+        default=[],
+        help="with --prs, count pull requests whose branch starts with PREFIX as agent-authored; "
+        "repeatable",
+    )
+    estimate_cmd.add_argument(
+        "--agent-author",
+        metavar="LOGIN",
+        action="append",
+        default=[],
+        help="with --prs, count pull requests opened by LOGIN as agent-authored; repeatable",
+    )
     # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
     estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)
     estimate_cmd.set_defaults(handler=cmd_estimate)
@@ -892,6 +1073,33 @@ def build_parser() -> argparse.ArgumentParser:
     compare_cmd.add_argument("--json", action="store_true", help="machine-readable output")
     compare_cmd.set_defaults(handler=cmd_compare)
 
+    convert_cmd = commands.add_parser(
+        "convert", help="print another tool's task file as an agentpace plan; writes nothing"
+    )
+    convert_cmd.add_argument("source", choices=["task-master"], help="the tool the file is from")
+    convert_cmd.add_argument("file", metavar="FILE", help="its task file, such as tasks.json")
+    convert_cmd.add_argument(
+        "--kind",
+        required=True,
+        choices=schema.enum("task_kind"),
+        help="the task kind for every task; no kind is guessed from a title",
+    )
+    convert_cmd.add_argument(
+        "--kind-map",
+        action="append",
+        default=[],
+        metavar="ID=KIND",
+        help="another kind for one task, by its id (repeatable)",
+    )
+    convert_cmd.add_argument("--model", help="the plan's model, for every task")
+    convert_cmd.add_argument("--agent-cap", type=int, help="the plan's agent_cap (default: 1)")
+    convert_cmd.add_argument(
+        "--tag",
+        default=convert.DEFAULT_TAG,
+        help="the tag whose tasks are read, in a tagged file (default: %(default)s)",
+    )
+    convert_cmd.set_defaults(handler=cmd_convert)
+
     score_cmd = commands.add_parser(
         "score", help="score a recorded forecast, or show how your forecasts held up"
     )
@@ -904,6 +1112,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     score_cmd.add_argument("--actual", metavar="DURATION", help='your own figure, such as "2h"')
     score_cmd.set_defaults(handler=cmd_score)
+
+    remaining_cmd = commands.add_parser(
+        "remaining", help="cut a recorded forecast at the time already elapsed; records nothing"
+    )
+    remaining_cmd.add_argument("id", help="forecast id from `estimate --record`")
+    remaining_cmd.add_argument(
+        "--session",
+        metavar="REF",
+        help="a session that started after the forecast, or any run ref from `runs` (its session "
+        "is used); the time elapsed is its completed runs' span on its own clock",
+    )
+    remaining_cmd.add_argument(
+        "--elapsed", metavar="DURATION", help='your own figure for the time elapsed, such as "2h"'
+    )
+    remaining_cmd.set_defaults(handler=cmd_remaining)
 
     turns_cmd = commands.add_parser(
         "turns", help="measure how long you wait between agent turns, kept local"
@@ -966,7 +1189,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args, extra = parser.parse_known_args(argv)
+    # `plan-hint` runs from a hook, where exit 2 would block the tool call: it ignores extra
+    # arguments. Every other command refuses them as `parse_args` would, word for word.
+    if extra and args.handler is not cmd_plan_hint:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
     try:
         result: int = args.handler(args)
         sys.stdout.flush()
