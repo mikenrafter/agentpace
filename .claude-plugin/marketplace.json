@@ -1,7 +1,7 @@
 {
   "name": "agentpace",
   "owner": { "name": "mohamedzhioua" },
-  "description": "The agentpace plugin: estimates of coding-agent work from measured agent runs.",
+  "description": "The agentpace plugins: estimates of coding-agent work from measured agent runs, and opt-in Claude Code hooks.",
   "plugins": [
     {
       "name": "agentpace",

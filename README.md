@@ -193,7 +193,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 
 Every command and flag is in the [CLI reference](docs/cli.md), with the output formats, the exit codes and the files agentpace keeps.
 
-`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows or, in Claude Code, install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin, which runs that hook and `plan-hint`: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. Use one of the two, not both, or the ingest runs twice.
+`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows or, in Claude Code 2.1.275 or later, install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin, which runs that hook and `plan-hint`: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. Use one of the two, not both, or the ingest runs twice.
 
 There is also a [leaderboard](https://mohamedzhioua.github.io/agentpace/) of median, P75 and P90 by model, kind and risk.
 

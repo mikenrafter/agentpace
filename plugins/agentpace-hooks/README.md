@@ -4,7 +4,7 @@ This plugin turns on two Claude Code hooks that run the agentpace CLI. It is opt
 
 ## Install
 
-In Claude Code: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. From a shell: `claude plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. It installs the two hooks only; the four skills are in the `agentpace` plugin, installed the same way.
+In Claude Code 2.1.275 or later: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. From a shell: `claude plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. It installs the two hooks only; the four skills are in the `agentpace` plugin, installed the same way.
 
 ## What runs
 
