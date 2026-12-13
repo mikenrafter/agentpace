@@ -1,6 +1,6 @@
 {
   "name": "agentpace",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Estimates how long software work will take when coding agents do it, from measured agent runs: P50/P80/P90 ranges with the human part stated apart. Four skills; needs the agentpace Python CLI on PATH.",
   "author": { "name": "mohamedzhioua" },
   "homepage": "https://github.com/mohamedzhioua/agentpace",

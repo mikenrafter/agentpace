@@ -4,6 +4,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.19.1 - 2026-12-13
+
+### Added
+
+- **`agentpace-hooks`, a second, opt-in plugin in this repository's marketplace.** Installing it is the opt-in and removing it the opt-out: nothing runs for someone who installs only `agentpace`. It holds two Claude Code hooks, a README and no skill.
+  - After each subagent stops (`SubagentStop`), it runs `agentpace ingest --hook`, the same hook `/pace-log` shows as a snippet to paste. Use the plugin or the snippet, not both, or the ingest runs twice.
+  - When a plan is up for approval (`PreToolUse` on `ExitPlanMode`), it runs `agentpace plan-hint; exit 0`. An agentpace older than 0.19.0 answers `plan-hint` with exit 2, and exit 2 from a `PreToolUse` hook blocks the tool call, so the `; exit 0` makes the hook exit 0 with an older or missing CLI: the note is missing and the plan approval goes on. It holds in sh, Git Bash and PowerShell; `|| exit 0` exits 1 in PowerShell.
+
+  Both hooks run the `agentpace` CLI from your PATH, which the plugin does not install; `plan-hint` needs 0.19.0 or later. The plugin sends nothing. Its README says what each hook runs, reads, writes and sends, and how to remove it.
+- Tests: the marketplace lists two entries, the first unchanged; the plugin folder holds its README and `hooks/hooks.json` only; the `SubagentStop` block equals the `/pace-log` snippet; both commands parse with the CLI's own parser; and in sh the guarded command exits 0 with an older or missing CLI.
+
+The `agentpace` plugin, its marketplace entry and `skills/README.md` are unchanged, and `skills/` changes only the version in its `plugin.json`, so "No hook, MCP server or script ships in this plugin" stays true for it. The repository README does not name `agentpace-hooks` yet; it will once a real install is recorded in DESIGN section 8. No command, output or `--json` key changed. No published number moved.
+
 ## 0.19.0 - 2026-12-13
 
 This release carries many items in one version, where recent releases carried one each: they were built on parallel branches, which cannot each own a version number. Each branch keeps its own merge commit in the history.
