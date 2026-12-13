@@ -2,6 +2,10 @@
 
 This plugin turns on two Claude Code hooks that run the agentpace CLI. It is opt-in: installing it is the yes, and removing it turns both hooks off. It holds no skill. It holds this README and `hooks/hooks.json`, nothing else. The four skills are in the separate `agentpace` plugin.
 
+## Install
+
+In Claude Code: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. From a shell: `claude plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. It installs the two hooks only; the four skills are in the `agentpace` plugin, installed the same way.
+
 ## What runs
 
 - After each subagent stops (`SubagentStop`): `agentpace ingest --hook`. It logs that session's finished runs in your local store, usually in about a second.

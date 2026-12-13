@@ -15,7 +15,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Both hooks run the `agentpace` CLI from your PATH, which the plugin does not install; `plan-hint` needs 0.19.0 or later. The plugin sends nothing. Its README says what each hook runs, reads, writes and sends, and how to remove it.
 - Tests: the marketplace lists two entries, the first unchanged; the plugin folder holds its README and `hooks/hooks.json` only; the `SubagentStop` block equals the `/pace-log` snippet; both commands parse with the CLI's own parser; and in sh the guarded command exits 0 with an older or missing CLI.
 
-The `agentpace` plugin, its marketplace entry and `skills/README.md` are unchanged, and `skills/` changes only the version in its `plugin.json`, so "No hook, MCP server or script ships in this plugin" stays true for it. The repository README does not name `agentpace-hooks` yet; it will once a real install is recorded in DESIGN section 8. No command, output or `--json` key changed. No published number moved.
+### Changed
+
+- README, landed on `main` after 0.19.0 with no release: `plan-hint` joins the command table; "Reading the output" gains the block of your own runs; the `claims` row says it rewrites, and only checks with `--check`; the `convert` row says subtask lists are counted; the `--record` row names `remaining`; the Development line names where each range is computed.
+
+The `agentpace` plugin, its marketplace entry and `skills/README.md` are unchanged, and `skills/` changes only the version in its `plugin.json`, so "No hook, MCP server or script ships in this plugin" stays true for it. After a real install, recorded in DESIGN section 8, the repository README names `agentpace-hooks` with its install line, and the plugin's README gains an install section. No command, output or `--json` key changed. No published number moved.
 
 ## 0.19.0 - 2026-12-13
 
