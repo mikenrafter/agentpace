@@ -4,7 +4,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
-## 0.19.0 - 2026-12-12
+## 0.19.0 - 2026-12-13
 
 This release carries many items in one version, where recent releases carried one each: they were built on parallel branches, which cannot each own a version number. Each branch keeps its own merge commit in the history.
 
