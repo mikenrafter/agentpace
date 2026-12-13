@@ -182,7 +182,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
 | `agentpace remaining <id>` | Cut a recorded forecast at the time already elapsed in a session you name (`--session`) or at your own figure (`--elapsed`): the time left by P50, P80 and P90. Not a new forecast, and nothing is recorded |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
-| `agentpace plan-hint` | Print the note for a Claude Code `PreToolUse` hook on `ExitPlanMode`: when the plan or the conversation states or asks how long the work will take, it asks Claude for the measured P50, P80 and P90, not days, weeks or months of human-team time. It reads nothing, writes nothing, prints no estimate and always exits 0. No hook ships with agentpace, so nothing runs it unless you add such a hook yourself |
+| `agentpace plan-hint` | Print the note for a Claude Code `PreToolUse` hook on `ExitPlanMode`: when the plan or the conversation states or asks how long the work will take, it asks Claude for the measured P50, P80 and P90, not days, weeks or months of human-team time. It reads nothing, writes nothing, prints no estimate and always exits 0. Nothing runs it unless you install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin or add such a hook yourself |
 
 | Maintain | What it does |
 |---|---|
@@ -193,7 +193,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 
 Every command and flag is in the [CLI reference](docs/cli.md), with the output formats, the exit codes and the files agentpace keeps.
 
-`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows.
+`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows or, in Claude Code 2.1.275 or later, install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin, which runs that hook and `plan-hint`: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. Use one of the two, not both, or the ingest runs twice.
 
 There is also a [leaderboard](https://mohamedzhioua.github.io/agentpace/) of median, P75 and P90 by model, kind and risk.
 

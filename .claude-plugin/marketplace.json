@@ -1,12 +1,17 @@
 {
   "name": "agentpace",
   "owner": { "name": "mohamedzhioua" },
-  "description": "The agentpace plugin: estimates of coding-agent work from measured agent runs.",
+  "description": "The agentpace plugins: estimates of coding-agent work from measured agent runs, and opt-in Claude Code hooks.",
   "plugins": [
     {
       "name": "agentpace",
       "source": "./",
       "description": "Estimates how long software work will take when coding agents do it, from measured agent runs: P50/P80/P90 ranges with the human part stated apart. Four skills; needs the agentpace Python CLI on PATH."
+    },
+    {
+      "name": "agentpace-hooks",
+      "source": "./plugins/agentpace-hooks",
+      "description": "Opt-in Claude Code hooks for agentpace: after each subagent stops, its run is logged in the local store; when a plan is up for approval, Claude is reminded to give a measured range, not human-team days. Needs the agentpace CLI 0.19.0 or later on PATH. Sends nothing."
     }
   ]
 }

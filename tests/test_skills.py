@@ -394,15 +394,16 @@ class Marketplace(unittest.TestCase):
         self.manifest = json.loads(path.read_text(encoding="utf-8"))
 
     def entry(self):
+        # The second entry is the opt-in hooks plugin, tested in test_hooks_plugin.
         plugins = self.manifest["plugins"]
-        self.assertEqual(len(plugins), 1)
+        self.assertEqual(len(plugins), 2)
         return plugins[0]
 
     def test_the_marketplace_names_itself_and_its_owner(self):
         self.assertEqual(self.manifest["name"], "agentpace")
         self.assertEqual(self.manifest["owner"]["name"], "mohamedzhioua")
 
-    def test_it_lists_one_plugin_served_from_the_repository_root(self):
+    def test_the_first_plugin_is_served_from_the_repository_root(self):
         entry = self.entry()
         self.assertEqual(entry["name"], "agentpace")
         self.assertEqual(entry["source"], "./")
