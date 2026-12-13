@@ -6,7 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Changed
 
-- **The `tokens` description now says what each reader counts.** Checked against Codex's source (`openai/codex@ef5c0178`), Codex's `input_tokens` includes cached input, which the Codex reader does not subtract; the Claude Code reader leaves cache reads and writes out. `schema/run.schema.json`, DESIGN section 2 and the token line in `docs/backtest.md` now say so, and that counts from different harnesses do not compare. No reader, row or number changes.
+- **The `tokens` description now says what each reader counts.** Checked against Codex's source (`openai/codex@ef5c0178`), Codex's `input_tokens` includes cached input, which the Codex reader does not subtract; the Claude Code reader leaves cache reads and writes out. `schema/run.schema.json`, DESIGN section 2 and the token line in `docs/backtest.md` now say so, give each of the five readers' rule for cached input, and say that counts from different harnesses do not compare. No reader, row or number changes.
 
 ## 0.19.1 - 2026-12-13
 

@@ -40,7 +40,7 @@ None of the five audited repos handles F2, F3, F6 or F9. Those are where this pr
 | `size` | enum | `S`, `M`, `L`, `XL`, or `na` for read-only work |
 | `duration_s` | integer > 0 | Wall clock with idle gaps clipped (section 3) |
 | `tool_calls` | integer >= 0 | Count of `tool_use` blocks |
-| `tokens` | integer, optional | Input plus output tokens as the harness's reader counts them, each model call counted once. claude-code leaves cache reads and writes out; codex includes cached input. Counts from different harnesses do not compare. |
+| `tokens` | integer, optional | Input plus output tokens as the harness's reader counts them, each model call counted once. Cached input: codex includes it; gemini-cli subtracts it; claude-code and opencode read an input count without cache reads and writes; cline adds `tokensIn` and `tokensOut` as recorded. opencode adds reasoning tokens; gemini-cli leaves thought and tool-prompt tokens out. Counts from different harnesses do not compare. |
 | `retries` | integer >= 0 | Count of errored tool results. This is a proxy, since a real retry cannot be seen without reading content |
 | `outcome` | enum | `completed`, `failed`, `unknown` |
 | `parallel_agents` | integer >= 1 | Peak sibling subagents overlapping this run |
