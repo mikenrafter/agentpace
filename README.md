@@ -34,6 +34,7 @@ Critical path: schema -> ui -> review (longest in 47% of simulations)
 Effective parallelism at cap 3: 0.93 (from 46 sessions). Throughput set the total in 73% of simulations.
 Method: shrunk. 5028 runs, 65 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 26 of 4826 (0.5%; 5 failed, 21 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.
 
 Warnings:
   - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
@@ -65,6 +66,7 @@ To estimate your own, write a plan like it and run `agentpace estimate plan.json
 - **The human part** (review, testing, decisions, waiting between agent turns) is not measured, and no allowance for it is added. It stays on its own line, and agentpace never derives it from agent time.
 - **`cell (n)`** is the group of recorded runs a task falls in, by kind, risk and model, and how many runs it holds. **`critical`** is the share of simulations in which the task was on the longest chain of dependent tasks.
 - **Effective parallelism** is work divided by elapsed time, learned from recorded sessions at the plan's agent cap. It can be below 1, because a session's clock includes the time between runs.
+- **`Rows:`** gives the weeks of the completed runs the range was learned from, and the latest week with a completed run of each model the plan names, so you can see how old the data behind a model is.
 - **Warnings** are part of the answer. When a task's cell has no or few recorded runs, one says so, what the range could not use (the kind, the risk level or the model) and where it leaned instead.
 
 ### In your agent
@@ -151,6 +153,7 @@ Critical path: schema -> importer -> tests -> review (longest in 42% of simulati
 Effective parallelism at cap 3: 0.93 (from 46 sessions). Throughput set the total in 74% of simulations.
 Method: shrunk. 5028 runs, 65 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 26 of 4826 (0.5%; 5 failed, 21 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.
 
 Warnings:
   - cell tests x normal x claude-opus-5-5: n=3, effective n=3.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
@@ -167,12 +170,16 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace estimate <plan> --review-capacity "4 PRs a day"` | The same, with your stated review capacity shown on its own line as yours: not measured, not applied to the range |
 | `agentpace estimate <plan> --data ~/.agentpace/runs.jsonl` | The same, from your own ingested runs only |
 | `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine to score later, with any timeline someone already quoted |
+| `agentpace estimate <plan> --tokens` | The same, with the plan's token range after it: input plus output tokens, a second target, never a duration or a cost |
+| `agentpace estimate <plan> --prs prs.json` | The same, with the waits of your own merged pull requests, from a file you exported with your own `gh`: calendar time, never added to the range |
 | `agentpace compare <plan-a> <plan-b>` | Two plans' P50, P80 and P90 side by side on the same data, with the difference: a scenario difference, not a proven saving |
+| `agentpace convert task-master tasks.json --kind feature` | Print a task-master task file as a plan for `estimate`, leaving out tasks marked done or cancelled. It reads ids, links and statuses only, never titles, and writes nothing |
 | `agentpace ingest [path]` | Read local agent history into rows |
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |
 | `agentpace share` | Preview exact rows, or write a file to contribute |
 | `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
+| `agentpace remaining <id>` | Cut a recorded forecast at the time already elapsed in a session you name (`--session`) or at your own figure (`--elapsed`): the time left by P50, P80 and P90. Not a new forecast, and nothing is recorded |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
 
 | Maintain | What it does |
@@ -300,7 +307,7 @@ Each of these does something better than agentpace:
 - **Pooled by kind, risk and model only.** A cell with fewer than 30 runs leans on broader cells, with a warning. Repository size is not recorded, and `size` is an edit count measured after the run, so neither can segment the published runs. Long integration work has no cell of its own. `risk` in the rows is the agent's role (review and research agents `low`, migration agents `high`, all else `normal`), and a plan's `risk` is read the same way, so marking a task `high` does not lengthen its range.
 - **Two harnesses, still one person.** The published rows hold Claude Code subagent runs and, since 0.6.0, Codex turns, all from the same contributor. Codex is scored on its own, never in the headline. Each Codex exec session is a single turn, so the session effect and the parallelism factor learn nothing from Codex, and a Codex plan borrows Claude Code's session structure. Gemini CLI, OpenCode and Cline have experimental adapters: built from each tool's source, not yet verified on real sessions, with no published rows (`validate` rejects them until each adapter is verified; [how to verify one](docs/verify-adapter.md)), and problems go in an [issue](https://github.com/mohamedzhioua/agentpace/issues). Other harnesses have no adapter.
 - **No human allowance, and short waits sit inside the clock.** The plan total is a forecast on the session clock, which counts agent runs and the gaps between them, each gap up to the idle cap (900 s in the published rows). So a wait on you shorter than that sits inside the total, a longer one is clipped at the cap, and no allowance for review, testing or decisions is added. Every estimate says so on its own lines and never derives the human part from agent time. `agentpace turns` measures your own wait per human turn from your main-session timestamps and keeps it on your machine. That is elapsed time, not effort, shown beside the range and never added to it.
-- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 26 of 4,826 (0.5%), codex 39 of 267 (14.6%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded. The table below splits those runs by outcome and by tool activity, with the shortest, median and longest duration in each group. It is descriptive, not a diagnosis: a row keeps the outcome, never the reason, and the error text is never copied.
+- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 26 of 4,826 (0.5%), codex 39 of 267 (14.6%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded. Counting every run that did not complete as longer than any completed run moves the mark that one run in ten exceeds: <!-- claim:p90_bound -->claude-code from 22 min to 24 min; codex has no such mark, because more than one run in ten did not complete<!-- /claim -->. The table below splits those runs by outcome and by tool activity, with the shortest, median and longest duration in each group. It is descriptive, not a diagnosis: a row keeps the outcome, never the reason, and the error text is never copied.
   <!-- claim:incomplete_breakdown -->
   | Harness | Group | Runs | Min | Median | Max |
   |---|---|---:|---:|---:|---:|
