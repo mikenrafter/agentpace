@@ -19,7 +19,7 @@ The `; exit 0` is there because Claude Code blocks the tool call when a `PreTool
 
 ## What it reads and writes
 
-`ingest --hook` reads only the transcript path from the hook's input, never the agent's last message. From the transcripts it reads timestamps, model ids, token and tool counts. It never stores prompts, code or commit messages. What it keeps stays under `~/.agentpace`. It always exits quietly, so it cannot block or interrupt an agent. Runs still going are held back until a later pass finds them finished. Because the hook cannot report problems, run `agentpace ingest` by hand if runs stop appearing: it prints what went wrong.
+`ingest --hook` reads only the transcript path from the hook's input, never the agent's last message. From the transcripts it reads timestamps, model ids, token and tool counts. It never stores prompts, code or commit messages. What it keeps stays under `~/.agentpace`: rows, a random secret it makes on first use, and a cache holding the paths of the transcripts and project folders it read. It always exits quietly, so it cannot block or interrupt an agent. Runs still going are held back until a later pass finds them finished. Because the hook cannot report problems, run `agentpace ingest` by hand if runs stop appearing: it prints what went wrong.
 
 `plan-hint` reads nothing, not even the hook's input, so the plan stays unread. It writes nothing and records nothing.
 
