@@ -67,6 +67,7 @@ To estimate your own, write a plan like it and run `agentpace estimate plan.json
 - **`cell (n)`** is the group of recorded runs a task falls in, by kind, risk and model, and how many runs it holds. **`critical`** is the share of simulations in which the task was on the longest chain of dependent tasks.
 - **Effective parallelism** is work divided by elapsed time, learned from recorded sessions at the plan's agent cap. It can be below 1, because a session's clock includes the time between runs.
 - **`Rows:`** gives the weeks of the completed runs the range was learned from, and the latest week with a completed run of each model the plan names, so you can see how old the data behind a model is.
+- **Your own runs beside the seed's** print in a block above `Warnings:`, unless you pass `--data` or `--example`, once your store holds a completed run the seed lacks in a cell the plan names. For each such cell the block gives the median of your completed runs and of the seed's. Each side shows its median from 30 runs; below that, only its count. The range above pools both and is not adjusted by it.
 - **Warnings** are part of the answer. When a task's cell has no or few recorded runs, one says so, what the range could not use (the kind, the risk level or the model) and where it leaned instead.
 
 ### In your agent
@@ -169,11 +170,11 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace estimate <plan>` | P50, P80 and P90 for a plan, and the human part on its own line |
 | `agentpace estimate <plan> --review-capacity "4 PRs a day"` | The same, with your stated review capacity shown on its own line as yours: not measured, not applied to the range |
 | `agentpace estimate <plan> --data ~/.agentpace/runs.jsonl` | The same, from your own ingested runs only |
-| `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine to score later, with any timeline someone already quoted |
+| `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine, to score later or to cut at the time elapsed with `remaining`, with any timeline someone already quoted |
 | `agentpace estimate <plan> --tokens` | The same, with the plan's token range after it: input plus output tokens, a second target, never a duration or a cost |
 | `agentpace estimate <plan> --prs prs.json` | The same, with the waits of your own merged pull requests, from a file you exported with your own `gh`: calendar time, never added to the range |
 | `agentpace compare <plan-a> <plan-b>` | Two plans' P50, P80 and P90 side by side on the same data, with the difference: a scenario difference, not a proven saving |
-| `agentpace convert task-master tasks.json --kind feature` | Print a task-master task file as a plan for `estimate`, leaving out tasks marked done or cancelled. It reads ids, links and statuses only, never titles, and writes nothing |
+| `agentpace convert task-master tasks.json --kind feature` | Print a task-master task file as a plan for `estimate`, leaving out tasks marked done or cancelled. It reads ids, links and statuses, counts subtask lists without reading them, never reads titles, and writes nothing |
 | `agentpace ingest [path]` | Read local agent history into rows |
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |
@@ -181,13 +182,14 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
 | `agentpace remaining <id>` | Cut a recorded forecast at the time already elapsed in a session you name (`--session`) or at your own figure (`--elapsed`): the time left by P50, P80 and P90. Not a new forecast, and nothing is recorded |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
+| `agentpace plan-hint` | Print the note for a Claude Code `PreToolUse` hook on `ExitPlanMode`: when the plan or the conversation states or asks how long the work will take, it asks Claude for the measured P50, P80 and P90, not days, weeks or months of human-team time. It reads nothing, writes nothing, prints no estimate and always exits 0. No hook ships with agentpace, so nothing runs it unless you add such a hook yourself |
 
 | Maintain | What it does |
 |---|---|
 | `agentpace backtest` | Regenerate the published evaluation |
 | `agentpace validate` | Check data files: the bundled seed by default; contributors pass `data/runs` |
 | `agentpace site` | Refresh the data inside the static page |
-| `agentpace claims` | Check every number in this README against the data |
+| `agentpace claims` | Rewrite every number between claim markers in this README and the portable prompt from the data and the backtest report. With `--check`, write nothing and exit 1 if any is stale |
 
 Every command and flag is in the [CLI reference](docs/cli.md), with the output formats, the exit codes and the files agentpace keeps.
 
@@ -330,7 +332,7 @@ Each of these does something better than agentpace:
 PYTHONPATH=src python -m unittest discover -s tests -t .
 ```
 
-The tests need nothing installed. All the math is in [src/agentpace/estimate.py](src/agentpace/estimate.py). The reasoning behind the design is in [docs/DESIGN.md](docs/DESIGN.md).
+The tests need nothing installed. The fit and the plan simulation are in [src/agentpace/estimate.py](src/agentpace/estimate.py); the token range is in [src/agentpace/tokens.py](src/agentpace/tokens.py), and the cut that `remaining` makes is in [src/agentpace/forecasts.py](src/agentpace/forecasts.py). The reasoning behind the design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## License
 
