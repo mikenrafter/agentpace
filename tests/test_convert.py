@@ -229,10 +229,22 @@ class Convert(unittest.TestCase):
     def test_a_file_nested_past_the_recursion_limit_is_refused(self):
         path = self.work / "deep.json"
         path.write_text("[" * 100000 + "]" * 100000, encoding="utf-8")
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
-        self.assertEqual((code, err.getvalue()), (2, "agentpace: the file is not valid JSON\n"))
+
+        def refusal():
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
+            self.assertEqual((code, out.getvalue()), (2, ""))
+            return err.getvalue()
+
+        too_deep = "agentpace: the file is not valid JSON\n"
+        # How deep a file Python reads depends on the interpreter and the stack it has. Where this
+        # one parses, as on Python 3.14 on Linux, it is refused for what it holds: a list.
+        self.assertIn(refusal(), (too_deep, "agentpace: a task-master file is a JSON object\n"))
+        # Where the parser gives up, on every interpreter. This patches every `json.loads`; the
+        # call above has already read the schema, which is cached.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            self.assertEqual(refusal(), too_deep)
 
     def test_kind_is_required_and_never_guessed(self):
         err = io.StringIO()

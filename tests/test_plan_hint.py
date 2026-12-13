@@ -36,6 +36,18 @@ class BrokenStdout(io.StringIO):
         raise io.UnsupportedOperation("no file descriptor")
 
 
+class ClosedStdout(io.StringIO):
+    """A stdout closed under the command: every write fails as a closed file's does.
+
+    Asked whether it is a terminal, it still answers, as the stdout of a process does: one closed
+    before the start is None, and one closed later keeps its descriptor (`PlanHintProcess`). A
+    closed `io.StringIO` raises instead, and Python 3.14's argparse asks while a parser is built.
+    """
+
+    def write(self, text):
+        raise ValueError("I/O operation on closed file.")
+
+
 class PlanHint(unittest.TestCase):
     """`plan-hint`, run by a Claude Code PreToolUse hook on ExitPlanMode."""
 
@@ -121,9 +133,7 @@ class PlanHint(unittest.TestCase):
                 self.assertEqual(json.loads(out.getvalue()), EXPECTED)
 
     def test_closed_missing_or_broken_stdout_still_exits_0(self):
-        closed = io.StringIO()
-        closed.close()
-        for stdout in (closed, BrokenStdout()):
+        for stdout in (ClosedStdout(), BrokenStdout()):
             with self.subTest(stdout=type(stdout).__name__):
                 code, _, err = self.run_hint(stdout=stdout)
                 self.assertEqual((code, err), (0, ""))
