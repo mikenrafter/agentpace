@@ -22,8 +22,8 @@ PERIOD_KEYS = ["folds", "status", "runs", "sessions"]
 TOP_KEYS = ["method", "harness", "public_last_week", "forward_weeks", "time", "locked", "medians"]
 READERS = (
     "Each reader counts tokens its own way. The Claude Code reader leaves cache reads and writes "
-    "out; the Codex reader subtracts nothing for cached input, by a reading of the adapter and the "
-    "rows, not checked against Codex's source. The median run holds "
+    "out; the Codex reader subtracts nothing for cached input, which Codex's `input_tokens` "
+    "includes, checked against its source. The median run holds "
 )
 POOLED = (
     "apart only at the model level, so a cell that leans on its kind is scored in mixed counts."

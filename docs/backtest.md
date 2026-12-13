@@ -470,7 +470,7 @@ P80 coverage by decile of the actual duration, conditioned on the outcome, each 
 
 A second target: the tokens a run recorded, forecast from the same pre-run fields as its duration. The definition was fixed before any token forecast was scored, with no tuning and no choice among candidates: the shipped `shrunk` fit, unchanged, on the log of the tokens of completed runs. A plan's tokens are the sum over its tasks in each simulation, with the shared session effect and cell shift, so there is no critical path and no agent cap. Tokens are the `tokens` field as each harness's reader recorded it, not a cost. A run that did not complete, or recorded no token count, is left out of training and of scoring.
 
-Each reader counts tokens its own way. The Claude Code reader leaves cache reads and writes out; the Codex reader subtracts nothing for cached input, by a reading of the adapter and the rows, not checked against Codex's source. The median run holds 6,242 tokens for claude-code and 1,454,000 for codex. One fit pools both, apart only at the model level, so a cell that leans on its kind is scored in mixed counts.
+Each reader counts tokens its own way. The Claude Code reader leaves cache reads and writes out; the Codex reader subtracts nothing for cached input, which Codex's `input_tokens` includes, checked against its source. The median run holds 6,242 tokens for claude-code and 1,454,000 for codex. One fit pools both, apart only at the model level, so a cell that leans on its kind is scored in mixed counts.
 
 The weeks up to 2026-W49 were public when this definition was fixed, so on them this is not a forward test. Later weeks are its forward test: there are none in these rows yet.
 

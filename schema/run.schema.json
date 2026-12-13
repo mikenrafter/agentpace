@@ -54,7 +54,7 @@
       "minimum": 0
     },
     "tokens": {
-      "description": "Deduplicated input plus output tokens, excluding cache reads.",
+      "description": "Input plus output tokens as the harness's reader counts them, each model call counted once. claude-code leaves cache reads and writes out; codex includes cached input. Counts from different harnesses do not compare.",
       "type": "integer",
       "minimum": 0
     },
