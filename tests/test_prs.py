@@ -424,9 +424,17 @@ class Refusals(Temp):
 
     def test_a_file_nested_too_deep_to_parse(self):
         deep = "[" * 100_000 + "]" * 100_000
-        self.assertIn("not valid JSON", self.refused(raw=deep.encode()))
         inside = json.dumps([{"title": MARKER}])[:-2] + ', "body": ' + deep + "}]"
-        self.assertIn("not valid JSON", self.refused(raw=inside.encode()))
+        # How deep a file Python reads depends on the interpreter and the stack it has. Where
+        # these parse, as on Python 3.14 on Linux, each is refused for what it holds.
+        for raw, parsed in ((deep, "is not a JSON object"), (inside, "has no createdAt")):
+            err = self.refused(raw=raw.encode())
+            self.assertTrue("not valid JSON" in err or f"entry 1 of the file {parsed}" in err, err)
+        # Where the parser gives up, on every interpreter. This patches every `json.loads`; the
+        # schema is already read and cached.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            for raw in (deep, inside):
+                self.assertIn("not valid JSON", self.refused(raw=raw.encode()))
 
     def test_a_file_that_is_not_a_json_list(self):
         for document in ({"pullRequests": [MARKER]}, MARKER, 3, None):
