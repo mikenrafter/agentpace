@@ -68,3 +68,19 @@ class DrawCost(unittest.TestCase):
             result=dl.simulate(plan,[],{},draws=500)
         self.assertLess(order.call_count,500)
         self.assertEqual(result['p50'],15)
+
+
+class DoneTaskTiming(unittest.TestCase):
+    def test_recorded_actual_needs_no_end_stamp(self):
+        # why: a done task recorded with only its measured duration (--took) is complete evidence.
+        # catches: the ended_at fallback being evaluated even when actual_s is present (KeyError).
+        plan={'tasks':[{'id':'build','type':'machine','seconds':100,'basis':'fixture','status':'done','started_at':1000,'actual_s':42},{'id':'ship','type':'machine','seconds':10,'basis':'fixture','depends_on':['build']}]}
+        result=dl.simulate(plan,[],{},draws=100)
+        self.assertEqual(result['p50'],10)
+
+    def test_done_without_timing_is_not_history(self):
+        # why: a task closed with no end stamp and no duration has no measured time to learn from.
+        # catches: the history seeding inventing a duration, or crashing on the missing ended_at.
+        plan={'tasks':[{'id':'build','type':'machine','seconds':100,'basis':'fixture','status':'done','started_at':1000},{'id':'ship','type':'machine','seconds':10,'basis':'fixture','depends_on':['build']}]}
+        result=dl.simulate(plan,[],{},draws=100)
+        self.assertEqual(result['p50'],10)

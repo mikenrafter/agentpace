@@ -306,7 +306,9 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     plan_session = lr.identity(plan.get('id', 'unrecorded-plan'))
     for task in tasks:
         if task.get('status') == 'done' and task.get('started_at') is not None:
-            actual = float(task.get('actual_s', lr.epoch(task['ended_at'])-lr.epoch(task['started_at'])))
+            if task.get('actual_s') is not None: actual = float(task['actual_s'])
+            elif task.get('ended_at') is not None: actual = lr.epoch(task['ended_at'])-lr.epoch(task['started_at'])
+            else: continue  # closed with no measured time: nothing to learn, and none is invented
             history.append(lr.make_row(start=task['started_at'], end=lr.epoch(task['started_at'])+max(actual,.001), model=task.get('model',''), kind=task.get('kind','other'), project=plan.get('cwd','.'), session=plan.get('id','unrecorded-plan'), expect_s=task.get('forecast_s')))
     for task in tasks:
         name, cut, source = appetite(config, plan, task)
