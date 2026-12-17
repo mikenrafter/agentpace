@@ -1,6 +1,8 @@
 """Deliverable clocks and layered commitment policy."""
 import unittest
+from unittest import mock
 from agentpace import deliverable as dl
+from agentpace import run_forecast as rf
 
 
 class DeliverableTest(unittest.TestCase):
@@ -38,3 +40,31 @@ class DeliverableTest(unittest.TestCase):
         self.assertEqual(short['p50'],20)
         self.assertEqual(short['tradeoffs'][0]['savings_s'],80)
         self.assertEqual(full['p50'],100)
+
+
+class DrawCost(unittest.TestCase):
+    def test_batch_quantiles_match_one_at_a_time(self):
+        # why: draws read many quantiles of one distribution; the batch must equal each single read.
+        # catches: an off-by-one on the cumulative threshold or a different tie rule.
+        pairs=[(5,1),(1,2.5),(9,.25),(5,3),(2,1e-9),(7,1)]
+        ranks=[0,1e-12,.1,.25,.5,.65,.9,.999,1]
+        self.assertEqual(rf.weighted_quantiles(pairs,ranks),[rf.weighted_quantile(pairs,q) for q in ranks])
+
+    def test_agent_draws_sort_the_distribution_once(self):
+        # why: each draw re-sorted the whole reference distribution: 4000 sorts per task, ~8 s of eta.
+        # catches: simulate going back to one weighted_quantile (one sort) per draw.
+        from tests.test_calibration import obs
+        rows=[obs('sol','implementation',age_days=1+i/10,actual=100+i,p80=200,run_id=f'run:{i}') for i in range(30)]
+        plan={'cwd':'/demo','tasks':[{'id':'code','type':'agent','model':'sol','kind':'implementation'}]}
+        with mock.patch.object(rf,'weighted_quantile',wraps=rf.weighted_quantile) as single:
+            dl.simulate(plan,rows,{},draws=500)
+        self.assertLess(single.call_count,500)
+
+    def test_draws_order_the_plan_once(self):
+        # why: each of the draws re-ran the dependency sort on an unchanged plan: ~3 s of a 4 s eta.
+        # catches: schedule re-ordering the same tasks once per draw.
+        plan={'tasks':[{'id':'a','type':'machine','seconds':10,'basis':'fixture'},{'id':'b','type':'machine','seconds':5,'basis':'fixture','depends_on':['a']}]}
+        with mock.patch.object(dl,'ordered',wraps=dl.ordered) as order:
+            result=dl.simulate(plan,[],{},draws=500)
+        self.assertLess(order.call_count,500)
+        self.assertEqual(result['p50'],15)

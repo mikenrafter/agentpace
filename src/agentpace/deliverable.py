@@ -81,7 +81,7 @@ def makespan(tasks, durations):
     return max(ends.values())
 
 
-def timeline(tasks, durations, agent_cap=1):
+def timeline(tasks, durations, agent_cap=1, *, presorted=False):
     """List-schedule agent tasks under the configured cap; machine steps are explicit.
 
     Returns the makespan and, per task id, `start_s`, `end_s`, `wait_s` (how long the task sat ready
@@ -92,7 +92,8 @@ def timeline(tasks, durations, agent_cap=1):
     """
     spans = {}
     slots = [(0.0, None)] * agent_cap
-    for task in ordered(tasks):
+    # `presorted`: the caller passes `ordered(tasks)` itself, which re-orders to the same list.
+    for task in (tasks if presorted else ordered(tasks)):
         dependencies = task.get('depends_on', [])
         ready = max((spans[d]['end_s'] for d in dependencies), default=0)
         start, bound = ready, max(dependencies, key=lambda d: spans[d]['end_s'], default=None)
@@ -106,8 +107,8 @@ def timeline(tasks, durations, agent_cap=1):
     return dict(makespan_s=max(s['end_s'] for s in spans.values()), tasks=spans)
 
 
-def schedule(tasks, durations, agent_cap=1):
-    return timeline(tasks, durations, agent_cap)['makespan_s']
+def schedule(tasks, durations, agent_cap=1, *, presorted=False):
+    return timeline(tasks, durations, agent_cap, presorted=presorted)['makespan_s']
 
 
 def critical_path(tasks, durations, agent_cap=1):
@@ -358,7 +359,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         if status == 'running':
             conditioned = rf.remaining(pairs,elapsed)
             pairs = conditioned['pairs']; support=conditioned['support']; extrapolated=conditioned['extrapolated']
-        durations = [rf.weighted_quantile(pairs,rank) for rank in ranks]
+        durations = rf.weighted_quantiles(pairs,ranks)
         committed = rf.weighted_quantile(pairs,cut)
         samples[task['id']] = durations; cuts[task['id']] = committed
         summaries.append(dict(id=task['id'],type=typ,status=status,appetite=name,quantile=cut,source=source,needs_owner=needs_owner,commit=committed,p50=rf.weighted_quantile(pairs,.5),p80=rf.weighted_quantile(pairs,.8),elapsed_s=elapsed,support=support,extrapolated=extrapolated,context=task_context,support_source=support_source,separate_risks=separate_risks))
@@ -374,7 +375,8 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         elif entry.get('task') in cuts:
             shorter=dict(cuts); shorter[entry['task']]=min(shorter[entry['task']],float(entry.get('seconds',shorter[entry['task']])))
             entry['eta_gain_s']=schedule(tasks,cuts,cap)-schedule(tasks,shorter,cap)
-    totals=sorted(schedule(tasks,{key:values[i] for key,values in samples.items()},cap) for i in range(draws))
+    order=ordered(tasks)
+    totals=sorted(schedule(order,{key:values[i] for key,values in samples.items()},cap,presorted=True) for i in range(draws))
     elapsed_plan=max(0,now-lr.epoch(plan['started_at'])) if plan.get('started_at') is not None else 0
     p50,p80=lr.quantile(totals,.5),lr.quantile(totals,.8)
     commit=schedule(tasks,cuts,cap)

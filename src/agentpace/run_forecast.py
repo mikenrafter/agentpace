@@ -6,6 +6,7 @@ functions never inspect evaluation outcomes to choose a distribution.
 from __future__ import annotations
 
 import bisect
+import itertools
 import math
 import statistics
 
@@ -64,6 +65,14 @@ def weighted_quantile(pairs,q):
         if current>=threshold:
             return value
     return pairs[-1][0]
+
+
+def weighted_quantiles(pairs,qs):
+    """`weighted_quantile(pairs,q)` for each q, sorting and summing the pairs once for all of them."""
+    pairs=sorted(pairs)
+    cumulative=list(itertools.accumulate(w for _,w in pairs))
+    total=sum(w for _,w in pairs)  # sum(), not cumulative[-1]: float sum() is compensated, as there
+    return [pairs[min(bisect.bisect_left(cumulative,q*total),len(pairs)-1)][0] for q in qs]
 
 
 def distribution(train,query,mode='reference',drop=()):
