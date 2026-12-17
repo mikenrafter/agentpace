@@ -232,3 +232,33 @@ class ContextFilterCost(unittest.TestCase):
             pairs = run_forecast.distribution(history, query, mode="context")
         self.assertEqual(len(pairs), 30)
         self.assertLessEqual(keys.call_count, len(history))
+
+
+class RowContexts(unittest.TestCase):
+    def history(self):
+        rows = []
+        for i in range(60):
+            r = obs("sol", "implementation", age_days=(i * 7) % 13 / 3, actual=50 + i, p80=200, run_id=f"run:{i}")
+            r.update(project=f"p{i % 3}", session=f"s{i % 4}", expect_s=(100 + i) if i % 5 else 0)
+            if i % 7 == 0:
+                r["run_end"] = r["end"] + 3600
+            rows.append(r)
+        return rows
+
+    def test_one_sweep_matches_the_per_row_context(self):
+        # why: context mode needs every row's own context; the sweep must equal the per-row definition.
+        # catches: off-by-one cutoffs, tie order on equal ends, session order or run_end handling drifting.
+        usable = self.history()
+        self.assertEqual(
+            run_forecast._row_contexts(usable),
+            [run_forecast._context(r, usable) for r in usable],
+        )
+
+    def test_context_mode_does_not_rescan_history_per_row(self):
+        # why: one context per row by rescanning all rows is quadratic: 11 s of `eta` on a 3k-row store.
+        # catches: distribution falling back to calling _context once per history row.
+        usable = self.history()
+        query = local_runs.make_row(start=NOW + 1, end=NOW + 2, model="sol", kind="implementation")
+        with mock.patch.object(run_forecast, "_context", wraps=run_forecast._context) as scan:
+            run_forecast.distribution(usable, query, mode="context")
+        self.assertEqual(scan.call_count, 1)

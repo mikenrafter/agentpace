@@ -5,6 +5,7 @@ functions never inspect evaluation outcomes to choose a distribution.
 """
 from __future__ import annotations
 
+import bisect
 import math
 import statistics
 
@@ -17,12 +18,41 @@ def context(query, history):
 
 
 def _context(query, usable):
-    # `usable` is already exclusion-filtered: distribution calls this once per row, and re-filtering
-    # there decodes every row's aliases N times over (a 3k-row store hung `eta` for minutes).
-    previous=[r for r in usable if max(r['end'],r.get('run_end',r['end']))<query.get('prediction_at',query['start']) and r.get('censor_reason','none')=='none']
+    # `usable` is already exclusion-filtered: re-filtering per call decoded every row's aliases N times
+    # over (a 3k-row store hung `eta` for minutes).
+    previous=[r for r in usable if _cutoff_key(r)<_cutoff(query) and r.get('censor_reason','none')=='none']
     project=sorted((r for r in previous if r['project']==query['project']),key=lambda r:r['end'])
     session=[r for r in previous if r['session']==query['session'] and r.get('expect_s')]
-    return dict(project_count=len(project),unfamiliar=int(not project),recent_s=statistics.median(r['actual_s'] for r in project[-10:]) if project else 0,prior_ratio=statistics.median(r['actual_s']/r['expect_s'] for r in session[-5:]) if session else 0,prior_count=len(session))
+    return _summary(len(project),project[-10:],len(session),session[-5:])
+
+
+def _cutoff(query):
+    return query.get('prediction_at',query['start'])
+
+
+def _cutoff_key(row):
+    return max(row['end'],row.get('run_end',row['end']))
+
+
+def _summary(project_count,recent,prior_count,prior):
+    return dict(project_count=project_count,unfamiliar=int(not project_count),recent_s=statistics.median(r['actual_s'] for r in recent) if recent else 0,prior_ratio=statistics.median(r['actual_s']/r['expect_s'] for r in prior) if prior else 0,prior_count=prior_count)
+
+
+def _row_contexts(usable):
+    """`_context(row, usable)` for every row in one sweep by cutoff, instead of one full rescan per row."""
+    entries=sorted((_cutoff_key(r),i) for i,r in enumerate(usable) if r.get('censor_reason','none')=='none')
+    projects={}; sessions={}; added=0; result=[None]*len(usable)
+    for i in sorted(range(len(usable)),key=lambda i:_cutoff(usable[i])):
+        row=usable[i]
+        while added<len(entries) and entries[added][0]<_cutoff(row):
+            k=entries[added][1]; earlier=usable[k]
+            # Ties on `end` keep history order, as the stable sort in `_context` does.
+            bisect.insort(projects.setdefault(earlier['project'],[]),(earlier['end'],k))
+            if earlier.get('expect_s'): bisect.insort(sessions.setdefault(earlier['session'],[]),k)
+            added+=1
+        project=projects.get(row['project'],[]); session=sessions.get(row['session'],[])
+        result[i]=_summary(len(project),[usable[k] for _,k in project[-10:]],len(session),[usable[k] for k in session[-5:]])
+    return result
 
 
 def weighted_quantile(pairs,q):
@@ -52,7 +82,8 @@ def distribution(train,query,mode='reference',drop=()):
         center=sum(v*model['weights'].get(k,0) for k,v in terms.items())
         return [(math.exp(min(20,center+e)),1) for e in model['residual']]
     pairs=[]; current=_context(query,usable)
-    for row in usable:
+    rows=_row_contexts(usable) if mode=='context' else None
+    for index,row in enumerate(usable):
         weight=1.0
         if 'kind' not in drop and row['kind']==query['kind']: weight*=4
         if 'model' not in drop and row['model']==query['model']: weight*=2
@@ -73,11 +104,11 @@ def distribution(train,query,mode='reference',drop=()):
         if mode in ('expect','recency','context') and 'expect' not in drop and query.get('expect_s') and row.get('expect_s') and query.get('expect_is_prerun',True) and row.get('expect_is_prerun',True):
             value*=query['expect_s']/row['expect_s']
         if mode=='context' and 'prior' not in drop and current['prior_count']:
-            past=_context(row,usable)
+            past=rows[index]
             if past['prior_count'] and past['prior_ratio']:
                 weight*=math.exp(-abs(math.log(current['prior_ratio']/past['prior_ratio'])))
         if mode=='context' and 'familiarity' not in drop:
-            past=_context(row,usable)
+            past=rows[index]
             if past['unfamiliar']==current['unfamiliar']: weight*=1.5
         pairs.append((max(1,value),weight))
     return pairs
