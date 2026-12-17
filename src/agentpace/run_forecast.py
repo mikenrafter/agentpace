@@ -13,7 +13,13 @@ from agentpace import local_runs as lr
 
 
 def context(query, history):
-    previous=[r for r in exclusions.usable(history) if max(r['end'],r.get('run_end',r['end']))<query.get('prediction_at',query['start']) and r.get('censor_reason','none')=='none']
+    return _context(query, exclusions.usable(history))
+
+
+def _context(query, usable):
+    # `usable` is already exclusion-filtered: distribution calls this once per row, and re-filtering
+    # there decodes every row's aliases N times over (a 3k-row store hung `eta` for minutes).
+    previous=[r for r in usable if max(r['end'],r.get('run_end',r['end']))<query.get('prediction_at',query['start']) and r.get('censor_reason','none')=='none']
     project=sorted((r for r in previous if r['project']==query['project']),key=lambda r:r['end'])
     session=[r for r in previous if r['session']==query['session'] and r.get('expect_s')]
     return dict(project_count=len(project),unfamiliar=int(not project),recent_s=statistics.median(r['actual_s'] for r in project[-10:]) if project else 0,prior_ratio=statistics.median(r['actual_s']/r['expect_s'] for r in session[-5:]) if session else 0,prior_count=len(session))
@@ -45,7 +51,7 @@ def distribution(train,query,mode='reference',drop=()):
         terms=lr.vector(query)
         center=sum(v*model['weights'].get(k,0) for k,v in terms.items())
         return [(math.exp(min(20,center+e)),1) for e in model['residual']]
-    pairs=[]; current=context(query,usable)
+    pairs=[]; current=_context(query,usable)
     for row in usable:
         weight=1.0
         if 'kind' not in drop and row['kind']==query['kind']: weight*=4
@@ -67,11 +73,11 @@ def distribution(train,query,mode='reference',drop=()):
         if mode in ('expect','recency','context') and 'expect' not in drop and query.get('expect_s') and row.get('expect_s') and query.get('expect_is_prerun',True) and row.get('expect_is_prerun',True):
             value*=query['expect_s']/row['expect_s']
         if mode=='context' and 'prior' not in drop and current['prior_count']:
-            past=context(row,usable)
+            past=_context(row,usable)
             if past['prior_count'] and past['prior_ratio']:
                 weight*=math.exp(-abs(math.log(current['prior_ratio']/past['prior_ratio'])))
         if mode=='context' and 'familiarity' not in drop:
-            past=context(row,usable)
+            past=_context(row,usable)
             if past['unfamiliar']==current['unfamiliar']: weight*=1.5
         pairs.append((max(1,value),weight))
     return pairs

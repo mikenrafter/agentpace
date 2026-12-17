@@ -13,6 +13,7 @@ from agentpace import (
     calibration,
     cli,
     estimate,
+    exclusions,
     ingest,
     learn,
     local_runs,
@@ -215,3 +216,19 @@ class Exclusions(unittest.TestCase):
         with mock.patch.dict(os.environ, AGENTPACE_STATE=str(self.home / "other-state")):
             report = calibration.calibrate([bad, good], now=NOW, window_s=7 * DAY, state=self.state)
         self.assertEqual(report["groups"][0]["this"]["n"], 1)
+
+
+class ContextFilterCost(unittest.TestCase):
+    def test_context_mode_reads_exclusions_once_per_distribution(self):
+        # why: `agentpace eta` hung for minutes on a 3k-row store because context mode re-filtered the
+        # whole history through the overrides for every row, decoding every row's aliases N times.
+        # catches: exclusion keys computed per row per row (quadratic) instead of once per row.
+        history = [
+            obs("sol", "implementation", age_days=1 + i / 10, actual=100 + i, p80=200, run_id=f"run:{i}")
+            for i in range(30)
+        ]
+        query = local_runs.make_row(start=NOW + 1, end=NOW + 2, model="sol", kind="implementation")
+        with mock.patch.object(exclusions, "keys", wraps=exclusions.keys) as keys:
+            pairs = run_forecast.distribution(history, query, mode="context")
+        self.assertEqual(len(pairs), 30)
+        self.assertLessEqual(keys.call_count, len(history))
