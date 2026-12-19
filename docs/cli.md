@@ -271,7 +271,7 @@ Either way the rest of the output is unchanged and the command exits 0. `--recor
 
 ### Plan JSON
 
-A plan is a JSON object. Keys not listed here are ignored.
+A plan is a JSON object, in UTF-8 or UTF-16, with or without a byte-order mark, so a file that Windows PowerShell wrote with `>` is read. Keys not listed here are ignored.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -475,7 +475,7 @@ Reads a [task-master](https://docs.task-master.dev/capabilities/task-structure) 
 | Option | Default | Meaning |
 |---|---|---|
 | `task-master` | none | The tool the file comes from; the only one read. |
-| `FILE` | none | Its task file, UTF-8 JSON. |
+| `FILE` | none | Its task file, UTF-8 or UTF-16 JSON. |
 | `--kind KIND` | required | The kind of every task, one of the kinds `estimate` accepts. No kind is guessed from a title. |
 | `--kind-map ID=KIND` | none | Another kind for the task with that id. Repeatable. An id that is no task in the list is refused. |
 | `--model MODEL` | none | Written as the plan's `model`. Left out of the plan when not given. |

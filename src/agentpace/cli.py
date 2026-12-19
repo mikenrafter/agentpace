@@ -12,6 +12,7 @@ import sys
 from collections.abc import Sequence
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 
 from agentpace import (
     __version__,
@@ -335,7 +336,18 @@ def _pool(sources: Sequence[str]) -> tuple[list[schema.Row], set[clock.Key]]:
     return [merged[key] for key in sorted(merged)], seed_keys
 
 
-def _plan_text(args: argparse.Namespace) -> str:
+def _json_document(raw: str | bytes, what: str) -> Any:
+    """`raw` as JSON, refused by the name `what`. `json.loads` finds the encoding of bytes itself,
+    so it reads a file Windows PowerShell saved: UTF-16, or UTF-8 with a byte-order mark."""
+    try:
+        return json.loads(raw)
+    except UnicodeDecodeError:
+        raise ValueError(f"the {what} is not UTF-8 text") from None
+    except (json.JSONDecodeError, RecursionError):  # RecursionError: nested past Python's limit
+        raise ValueError(f"the {what} is not valid JSON") from None
+
+
+def _plan_source(args: argparse.Namespace) -> str | bytes:
     if args.example and args.plan is not None:
         raise ValueError("give a plan or --example, not both")
     if args.example:
@@ -343,11 +355,13 @@ def _plan_text(args: argparse.Namespace) -> str:
     if args.plan is None:
         raise ValueError("give a plan file, - for stdin, or --example")
     if args.plan == "-":
-        return sys.stdin.read()
+        # Its bytes: the text layer would decode them by the locale, which on Windows is not UTF-8.
+        source: str | bytes = getattr(sys.stdin, "buffer", sys.stdin).read()
+        return source
     plan = Path(args.plan)
     if not plan.is_file():
         raise ValueError("no plan file at that path")
-    return plan.read_text(encoding="utf-8")
+    return plan.read_bytes()
 
 
 def _experimental_rows_note(rows: Sequence[schema.Row]) -> str | None:
@@ -436,11 +450,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
     revises = None if args.revises is None else _revised_forecast(args.revises)
     pull_requests = _pull_requests(args)
-    text = _plan_text(args)
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError:
-        raise ValueError("the plan is not valid JSON") from None
+    document = _json_document(_plan_source(args), "plan")
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
     rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
@@ -502,10 +512,7 @@ def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.T
     if not plan.is_file():
         raise ValueError(f"plan {side}: no plan file at that path")
     try:
-        try:
-            document = json.loads(plan.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            raise ValueError("the plan is not valid JSON") from None
+        document = _json_document(plan.read_bytes(), "plan")
         tasks, cap = estimate.tasks_from_json(document, use_risk)
         if not tasks:
             raise ValueError("a plan needs at least one task")
@@ -576,12 +583,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
     source = Path(args.file)
     if not source.is_file():
         raise ValueError("no file at that path")
-    try:
-        document = json.loads(source.read_text(encoding="utf-8"))
-    except UnicodeDecodeError:
-        raise ValueError("the file is not UTF-8 text") from None
-    except (json.JSONDecodeError, RecursionError):  # RecursionError: nested past Python's limit
-        raise ValueError("the file is not valid JSON") from None
+    document = _json_document(source.read_bytes(), "file")
     result = convert.task_master(document, args.kind, kinds, args.model, args.agent_cap, args.tag)
     print(json.dumps(result.plan, indent=2))
     print(result.summary(), file=sys.stderr)

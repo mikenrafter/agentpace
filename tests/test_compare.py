@@ -455,6 +455,21 @@ class Compare(unittest.TestCase):
                 self.assertEqual((code, out), (2, ""))
                 self.assertEqual(err, f"agentpace: {message}\n")
 
+    def test_plans_saved_by_windows_powershell_are_read(self):
+        a, b = self.write_plan("a.json", plan(1)), self.write_plan("b.json", plan(2))
+        common = ("--data", str(self.data), "--draws", "500")
+        want = self.run_cli("compare", a, b, *common)
+        self.assertEqual(want[0], 0)
+        for path, encoding in ((Path(a), "utf-8-sig"), (Path(b), "utf-16")):
+            path.write_bytes(path.read_text(encoding="utf-8").encode(encoding))
+        self.assertEqual(self.run_cli("compare", a, b, *common), want)
+
+    def test_a_plan_nested_past_the_recursion_limit_is_refused_with_the_side(self):
+        good = self.write_plan("good.json", plan(1))
+        with mock.patch("json.loads", side_effect=RecursionError):
+            refused = self.run_cli("compare", good, good, "--data", str(self.data))
+        self.assertEqual(refused, (2, "", "agentpace: plan A: the plan is not valid JSON\n"))
+
     def test_plans_estimate_refuses_later_are_refused_with_the_side(self):
         good = self.write_plan("good.json", plan(1))
         documents = {
