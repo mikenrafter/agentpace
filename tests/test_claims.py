@@ -81,8 +81,9 @@ class Published(unittest.TestCase):
         words = {"project_top_harness"}
         # The README prints the targets 50%, 80% and 90% in its tables. Those cells are masked,
         # so a claim whose value equals a target (the last selection week's per-run P80 coverage
-        # can be exactly 80%) is still found anywhere else outside a marker.
-        targets = re.compile(r"\| (?:50|80|90)% \|| \(target 80%\)")
+        # can be exactly 80%) is still found anywhere else outside a marker. The label of the
+        # fixed-rounds baseline, a constant, is masked the same way: the median run can be 3 min.
+        targets = re.compile(r"\| (?:50|80|90)% \|| \(target 80%\)|\| Fixed 3 minutes per round \|")
         for document in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
             text = (REPO / document).read_text(encoding="utf-8")
             unmarked = targets.sub("", claims._MARKER.sub("", text))

@@ -667,8 +667,9 @@ def _token_counts(medians: dict[str, float], shared: Sequence[str] = ()) -> list
     ]
     text = (
         "Each reader counts tokens its own way. The Claude Code reader leaves cache reads and "
-        "writes out; the Codex reader subtracts nothing for cached input, by a reading of the "
-        "adapter and the rows, not checked against Codex's source. The median run holds "
+        "writes out; the Codex reader subtracts nothing for cached input, and Codex's source "
+        "counts cached input inside `input_tokens` (`openai/codex` at `ef5c017`). The median "
+        "run holds "
         f"{_listed(parts)}."
     )
     if len(medians) > 1:

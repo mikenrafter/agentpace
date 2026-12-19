@@ -49,13 +49,13 @@
 <text class="label" x="0" y="84.0">docs <tspan>n=22</tspan></text>
 <g><title>docs: P50 44 s, P80 3 min, P90 6 min (n=22)</title><line class="range" x1="233.7" y1="80.0" x2="452.8" y2="80.0"/><line class="tick" x1="383.8" y1="76.0" x2="383.8" y2="84.0"/></g>
 <text x="464.8" y="84.0">44 s to 6 min</text>
-<text class="label" x="0" y="120.0">feature <tspan>n=1,869</tspan></text>
-<g><title>feature: P50 60 s, P80 7 min, P90 29 min (n=1,869)</title><line class="range" x1="265.9" y1="116.0" x2="628.4" y2="116.0"/><line class="tick" x1="469.6" y1="112.0" x2="469.6" y2="120.0"/></g>
-<text x="640.4" y="120.0">60 s to 29 min</text>
-<text class="label" x="0" y="156.0">review <tspan>n=2,394</tspan></text>
-<g><title>review: P50 3 min, P80 7 min, P90 14 min (n=2,394)</title><line class="range" x1="374.2" y1="152.0" x2="547.3" y2="152.0"/><line class="tick" x1="480.3" y1="148.0" x2="480.3" y2="156.0"/></g>
-<text x="559.3" y="156.0">3 min to 14 min</text>
-<text class="label" x="0" y="192.0">other <tspan>n=737</tspan></text>
-<g><title>other: P50 8 min, P80 26 min, P90 45 min (n=737)</title><line class="range" x1="495.0" y1="188.0" x2="675.0" y2="188.0"/><line class="tick" x1="615.5" y1="184.0" x2="615.5" y2="192.0"/></g>
-<text x="687.0" y="192.0">8 min to 45 min</text>
+<text class="label" x="0" y="120.0">feature <tspan>n=1,968</tspan></text>
+<g><title>feature: P50 64 s, P80 11 min, P90 34 min (n=1,968)</title><line class="range" x1="272.8" y1="116.0" x2="645.2" y2="116.0"/><line class="tick" x1="525.1" y1="112.0" x2="525.1" y2="120.0"/></g>
+<text x="657.2" y="120.0">64 s to 34 min</text>
+<text class="label" x="0" y="156.0">review <tspan>n=2,513</tspan></text>
+<g><title>review: P50 3 min, P80 8 min, P90 15 min (n=2,513)</title><line class="range" x1="378.7" y1="152.0" x2="555.0" y2="152.0"/><line class="tick" x1="487.5" y1="148.0" x2="487.5" y2="156.0"/></g>
+<text x="567.0" y="156.0">3 min to 15 min</text>
+<text class="label" x="0" y="192.0">other <tspan>n=875</tspan></text>
+<g><title>other: P50 9 min, P80 28 min, P90 47 min (n=875)</title><line class="range" x1="500.0" y1="188.0" x2="681.5" y2="188.0"/><line class="tick" x1="624.6" y1="184.0" x2="624.6" y2="192.0"/></g>
+<text x="693.5" y="192.0">9 min to 47 min</text>
 </svg>
