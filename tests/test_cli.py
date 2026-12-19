@@ -121,9 +121,11 @@ class EstimateCommand(unittest.TestCase):
     def test_a_plan_saved_by_windows_powershell_is_read(self):
         # `>` in Windows PowerShell writes UTF-16, or UTF-8 with a byte-order mark.
         common = ("--data", str(self.data), "--draws", "500")
-        text = self.plan.read_text(encoding="utf-8")
+        # The id is not ASCII, so reading stdin in the locale's encoding would garble it.
+        text = '{"tasks": [{"id": "é", "kind": "docs"}]}'
+        self.plan.write_text(text, encoding="utf-8")
         _, want, _ = self.run_cli("estimate", str(self.plan), *common)
-        for encoding in ("utf-8-sig", "utf-16"):
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
             with self.subTest(encoding=encoding):
                 self.plan.write_bytes(text.encode(encoding))
                 self.assertEqual(self.run_cli("estimate", str(self.plan), *common), (0, want, ""))

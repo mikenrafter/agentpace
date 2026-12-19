@@ -7,7 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Fixed
 
 - **A plan file saved by Windows PowerShell is read.** Its `>` writes UTF-16, or UTF-8 with a byte-order mark, and `estimate` and `compare` refused both, so the documented `agentpace convert task-master tasks.json --kind feature > plan.json` made a plan that `agentpace estimate plan.json` would not read there. Plans on stdin and the task file `convert` reads are covered too.
-- A plan on stdin is read as UTF-8 or UTF-16, as a file is, and no longer in the locale's encoding, which on Windows could garble a task id that is not ASCII.
+- A plan on stdin is read as UTF-8 or UTF-16, as a file is, and no longer in the locale's encoding, which on Windows could garble a task id that is not ASCII. A plan piped in another encoding, such as Windows-1252 with an accented letter, was read before and is now refused with `the plan is not UTF-8 text`.
 - A plan nested too deep to parse exits 2 with `the plan is not valid JSON`, and no longer with a traceback. One in another encoding says `the plan is not UTF-8 text`.
 
 ### Changed
@@ -15,6 +15,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **A new hero image in the README and on the site,** `docs/assets/hero.svg`. The stopwatch's dial now shows what agentpace prints, a range marked P50, P80 and P90, beside a guess that asks "3 weeks?". Those are its only words. It carries no measured value, so it still cannot hold an unchecked figure. It is a vector image and follows the browser's light or dark setting, as the charts do. `docs/assets/hero.webp` stays, because the PyPI pages of versions up to 0.19.2 load it from `main`.
 - The package description says that agentpace publishes how often it is wrong, and "agent skills", because there are four. The repository's About text is the same text.
 - The link preview card, `docs/assets/social-preview.png`, shows the same drawing as the new hero.
+- The pilot runs to 2027-01-31, not 2027-01-02. Nobody had signed up by 2026-12-19, and the two weeks left were holiday weeks. The date moves once, and the result is reported with every sign-up and every dropout counted.
 
 No published number moved.
 
