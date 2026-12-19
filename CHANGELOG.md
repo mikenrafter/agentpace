@@ -2,6 +2,15 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- **A new hero image in the README and on the site,** `docs/assets/hero.svg`. The stopwatch's dial now shows what agentpace prints, a range marked P50, P80 and P90, beside a guess that asks "3 weeks?". Those are its only words. It carries no measured value, so it still cannot hold an unchecked figure. It is a vector image and follows the browser's light or dark setting, as the charts do. `docs/assets/hero.webp` stays, because the PyPI pages of versions up to 0.19.2 load it from `main`.
+- The package description says that agentpace publishes how often it is wrong, and "agent skills", because there are four. The repository's About text is the same text.
+
+No command, output or published number changed.
+
 ## 0.19.2 - 2026-12-19
 
 ### Added

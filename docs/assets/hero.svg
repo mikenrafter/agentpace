@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800" role="img" aria-label="A guess in weeks beside a stopwatch that shows a measured P50, P80 and P90 range">
+<title>A guess in weeks beside a stopwatch that shows a measured P50, P80 and P90 range</title>
+<style>
+  svg {
+    --panel: #f3f6fb; --face: #ffffff; --line: #14307f; --faint: #7d91c4; --dial: #b9c6e2;
+    --accent: #ff9a27; --pale: #ffd9a8; --range: #2a78d6; --tail: #a9c6e8; --ontail: #14307f;
+  }
+  @media (prefers-color-scheme: dark) {
+    svg {
+      --panel: #131d2e; --face: #1b2940; --line: #dbe6ff; --faint: #7f93bf; --dial: #465a80;
+      --accent: #ffa53d; --pale: #7d5a30; --range: #3f8ef0; --tail: #27508a; --ontail: #dbe6ff;
+    }
+  }
+  .panel { fill: var(--panel); }
+  .face, .body, .pagefill, .card { fill: var(--face); }
+  .accent { fill: var(--accent); }
+  .ink, .shoe { fill: var(--line); }
+  .line, .outline, .ring, .limb, .smile, .seam, .ground { stroke: var(--line); stroke-linecap: round; stroke-linejoin: round; }
+  .line { stroke-width: 10; }
+  .outline { fill: none; stroke-width: 9; }
+  .seam { stroke-width: 7; }
+  .limb { fill: none; stroke-width: 10; }
+  .smile { fill: none; stroke-width: 6; }
+  .ring { fill: var(--face); stroke-width: 30; }
+  .ground { stroke-width: 8; }
+  .minor, .major { fill: none; stroke: var(--dial); stroke-linecap: round; stroke-width: 4; }
+  .major { stroke-width: 8; }
+  .range, .tail { fill: none; stroke: var(--range); stroke-width: 50; }
+  .tail { stroke: var(--tail); }
+  .notch { fill: none; stroke: var(--line); stroke-width: 9; stroke-linecap: round; }
+  .hand { stroke: var(--line); stroke-width: 15; stroke-linecap: round; }
+  .bubble, .pageline, .card, .cardedge, .fall { stroke: var(--faint); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  .bubble, .pageline, .cardedge, .fall { fill: none; }
+  .bubble { stroke-dasharray: 20 19; }
+  .pageline { stroke-width: 5; stroke-dasharray: 10 10; }
+  .fall { stroke-width: 5; stroke-dasharray: 9 12; }
+  .cardhead, .pagehead { fill: var(--pale); }
+  text { font-family: ui-rounded, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 800; text-anchor: middle; }
+  .p { font-size: 37px; fill: var(--line); }
+  .badge { font-size: 44px; fill: #14307f; }
+  .guess { font-size: 66px; fill: var(--faint); }
+</style>
+<rect class="panel" width="1600" height="800" rx="28"/>
+
+<path class="bubble" d="M196 634C118 580 78 494 82 396C90 232 226 108 392 108C566 108 700 232 700 392C700 556 562 672 392 672C350 672 312 666 276 652L176 716Z"/>
+<path class="fall" d="M466 268q18 -32 42 -38M484 408q26 -14 48 -8M462 520q18 22 38 24"/>
+<g transform="translate(556 244) rotate(12) scale(0.94)"><path class="pagefill" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/><path class="pagehead" d="M-44 -50h88v22h-88z"/><path class="pageline" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/></g>
+<g transform="translate(590 398) rotate(20) scale(0.94)"><path class="pagefill" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/><path class="pagehead" d="M-44 -50h88v22h-88z"/><path class="pageline" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/></g>
+<g transform="translate(548 546) rotate(12) scale(0.94)"><path class="pagefill" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/><path class="pagehead" d="M-44 -50h88v22h-88z"/><path class="pageline" d="M-44 -50h88v84q-22 16 -44 6t-44 8z"/></g>
+<g transform="translate(316 396) rotate(-5)">
+<rect class="card" x="-142" y="-128" width="284" height="276" rx="18" transform="translate(12 14)"/>
+<rect class="card" x="-142" y="-128" width="284" height="276" rx="18"/>
+<path class="cardhead" d="M-138 -110a14 14 0 0 1 14 -14h248a14 14 0 0 1 14 14v52h-276z"/>
+<path class="cardedge" d="M-142 -56h284M-74 -152v52M74 -152v52"/>
+<text class="guess" x="0" y="38" textLength="238" lengthAdjust="spacingAndGlyphs">3 weeks</text><text class="guess" x="0" y="112">?</text>
+</g>
+
+<path class="ground" d="M724 720H1488"/>
+<path class="accent line" d="M1080 106h52v40h-52z"/>
+<rect class="accent line" x="1032" y="46" width="148" height="66" rx="16"/>
+<g transform="translate(929.2 205.3) rotate(-40)"><rect class="accent line" x="-13" y="-32" width="26" height="34"/><rect class="accent line" x="-37" y="-72" width="74" height="44" rx="12"/></g>
+<g transform="translate(1282.8 205.3) rotate(40)"><rect class="accent line" x="-13" y="-32" width="26" height="34"/><rect class="accent line" x="-37" y="-72" width="74" height="44" rx="12"/></g>
+<circle class="ring" cx="1106" cy="416" r="262"/>
+<path class="minor" d="M1130.9 179.3L1129.6 191.2M1155.5 183.2L1153 194.9M1179.5 189.6L1175.8 201.1M1202.8 198.6L1197.9 209.5M1245.9 223.5L1238.8 233.2M1265.3 239.1L1257.2 248M1282.9 256.7L1274 264.8M1298.5 276.1L1288.8 283.2M1323.4 319.2L1312.5 324.1M1332.4 342.5L1320.9 346.2M1338.8 366.5L1327.1 369M1342.7 391.1L1330.8 392.4M1342.7 440.9L1330.8 439.6M1338.8 465.5L1327.1 463M1332.4 489.5L1320.9 485.8M1323.4 512.8L1312.5 507.9M1298.5 555.9L1288.8 548.8M1282.9 575.3L1274 567.2M1265.3 592.9L1257.2 584M1245.9 608.5L1238.8 598.8M1202.8 633.4L1197.9 622.5M1179.5 642.4L1175.8 630.9M1155.5 648.8L1153 637.1M1130.9 652.7L1129.6 640.8M1081.1 652.7L1082.4 640.8M1056.5 648.8L1059 637.1M1032.5 642.4L1036.2 630.9M1009.2 633.4L1014.1 622.5M966.1 608.5L973.2 598.8M946.7 592.9L954.8 584M929.1 575.3L938 567.2M913.5 555.9L923.2 548.8M888.6 512.8L899.5 507.9M879.6 489.5L891.1 485.8M873.2 465.5L884.9 463M869.3 440.9L881.2 439.6M869.3 391.1L881.2 392.4M873.2 366.5L884.9 369M879.6 342.5L891.1 346.2M888.6 319.2L899.5 324.1M913.5 276.1L923.2 283.2M929.1 256.7L938 264.8M946.7 239.1L954.8 248M966.1 223.5L973.2 233.2M1009.2 198.6L1014.1 209.5M1032.5 189.6L1036.2 201.1M1056.5 183.2L1059 194.9M1081.1 179.3L1082.4 191.2"/><path class="major" d="M1106 178L1106 200M1225 209.9L1214 228.9M1312.1 297L1293.1 308M1344 416L1322 416M1312.1 535L1293.1 524M1225 622.1L1214 603.1M1106 654L1106 632M987 622.1L998 603.1M899.9 535L918.9 524M868 416L890 416M899.9 297L918.9 308M987 209.9L998 228.9"/>
+<path class="tail" d="M1200.9 567.8A179 179 0 0 1 1005.9 564.4"/><path class="range" d="M1264 332A179 179 0 0 1 1200.9 567.8"/>
+<path class="notch" d="M1234.9 347.5L1293.2 316.5M1183.4 539.8L1218.3 595.8M1024.4 537L987.5 591.8"/>
+<text class="p" x="1197.8" y="380.2">P50</text>
+<text class="p" x="1044.9" y="513.1">P90</text>
+<path class="hand" d="M1088 387.2L1185.5 543.2"/>
+<circle class="accent line" cx="1106" cy="416" r="22"/>
+<g transform="translate(1245.9 639.9)"><rect class="accent line" x="-66" y="-36" width="132" height="72" rx="20"/><text class="badge" y="15">P80</text></g>
+<g transform="translate(800 616) scale(1 1)">
+<path class="limb" d="M-22 34L-28 84M20 34L27 84"/>
+<path class="shoe" d="M-56 92a18 13 0 0 1 36 -4v8h-36zM20 96v-8a18 13 0 0 1 36 4v4z"/>
+<path class="limb" d="M58 4q22 -4 36 -26"/>
+<g transform="rotate(-6)"><rect class="body" x="-66" y="-42" width="132" height="84" rx="14"/>
+<path class="accent" d="M28 -38h24a10 10 0 0 1 10 10v56a10 10 0 0 1 -10 10h-24z"/>
+<rect class="outline" x="-66" y="-42" width="132" height="84" rx="14"/><path class="seam" d="M28 -42v84"/>
+<ellipse class="ink" cx="-38" cy="-9" rx="5.5" ry="9"/><ellipse class="ink" cx="-4" cy="-9" rx="5.5" ry="9"/>
+<path class="smile" d="M-36 11q15 16 30 0"/></g></g>
+<g transform="translate(1412 616) scale(-1 1)">
+<path class="limb" d="M-22 34L-28 84M20 34L27 84"/>
+<path class="shoe" d="M-56 92a18 13 0 0 1 36 -4v8h-36zM20 96v-8a18 13 0 0 1 36 4v4z"/>
+<path class="limb" d="M58 4q22 -4 36 -26"/>
+<g transform="rotate(-6)"><rect class="body" x="-66" y="-42" width="132" height="84" rx="14"/>
+<path class="accent" d="M28 -38h24a10 10 0 0 1 10 10v56a10 10 0 0 1 -10 10h-24z"/>
+<rect class="outline" x="-66" y="-42" width="132" height="84" rx="14"/><path class="seam" d="M28 -42v84"/>
+<ellipse class="ink" cx="-38" cy="-9" rx="5.5" ry="9"/><ellipse class="ink" cx="-4" cy="-9" rx="5.5" ry="9"/>
+<path class="smile" d="M-36 11q15 16 30 0"/></g></g>
+</svg>
