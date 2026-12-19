@@ -138,7 +138,7 @@ Since the switch, `git grep -n "git+https://github.com/mohamedzhioua/agentpace" 
 
 ## The README on PyPI
 
-PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version.
+PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
 
 The README's other relative links do not resolve on PyPI, because PyPI has no repository to resolve them against. That is accepted: the page links the repository, and these targets are one click away there. As of v0.8.4 they are:
 

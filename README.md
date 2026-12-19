@@ -2,7 +2,7 @@
 
 **Stop estimating agent work in human weeks.** agentpace answers "how long will this take?" from measured agent runs: a P50/P80/P90 range, with the human part (review, testing, decisions) stated on its own line and never derived from agent time.
 
-![A speech bubble, dashed and fading, holds a wall calendar shedding blank pages. Beside it a solid stopwatch, its hand a terminal cursor, is measured by two small cursor robots with a tape measure.](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/hero.webp)
+![A dashed speech bubble holds a faded calendar that asks '3 weeks?' and sheds its pages. Beside it, two small terminal-cursor robots hold up a solid stopwatch whose dial shows a range marked P50, P80 and P90, its hand on P80.](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/hero.svg)
 
 [![CI](https://github.com/mohamedzhioua/agentpace/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamedzhioua/agentpace/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
