@@ -118,6 +118,40 @@ class EstimateCommand(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertNotIn("CANARY", err)
 
+    def test_a_plan_saved_by_windows_powershell_is_read(self):
+        # `>` in Windows PowerShell writes UTF-16, or UTF-8 with a byte-order mark.
+        common = ("--data", str(self.data), "--draws", "500")
+        # The id is not ASCII, so reading stdin in the locale's encoding would garble it.
+        text = '{"tasks": [{"id": "é", "kind": "docs"}]}'
+        self.plan.write_text(text, encoding="utf-8")
+        _, want, _ = self.run_cli("estimate", str(self.plan), *common)
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            with self.subTest(encoding=encoding):
+                self.plan.write_bytes(text.encode(encoding))
+                self.assertEqual(self.run_cli("estimate", str(self.plan), *common), (0, want, ""))
+                out, err = io.StringIO(), io.StringIO()
+                stdin = io.TextIOWrapper(io.BytesIO(text.encode(encoding)), encoding="cp1252")
+                with (
+                    mock.patch("sys.stdin", stdin),
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    code = cli.main(["estimate", "-", *common])
+                self.assertEqual((code, out.getvalue(), err.getvalue()), (0, want, ""))
+
+    def test_a_plan_in_another_encoding_is_a_clean_error(self):
+        self.plan.write_bytes('{"tasks": [{"id": "é CANARY", "kind": "docs"}]}'.encode("cp1252"))
+        self.assertEqual(
+            self.run_cli("estimate", str(self.plan), "--data", str(self.data)),
+            (2, "", "agentpace: the plan is not UTF-8 text\n"),
+        )
+
+    def test_a_plan_nested_past_the_recursion_limit_is_a_clean_error(self):
+        # How deep a file Python reads depends on the interpreter, so the parser is made to stop.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            refused = self.run_cli("estimate", str(self.plan), "--data", str(self.data))
+        self.assertEqual(refused, (2, "", "agentpace: the plan is not valid JSON\n"))
+
     def test_missing_data_path_is_a_clean_error(self):
         code, _, err = self.run_cli("estimate", str(self.plan), "--data", str(self.root / "x"))
         self.assertEqual(code, 2)

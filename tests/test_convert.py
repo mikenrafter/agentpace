@@ -226,6 +226,16 @@ class Convert(unittest.TestCase):
             code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
         self.assertEqual((code, err.getvalue()), (2, "agentpace: the file is not valid JSON\n"))
 
+    def test_a_file_saved_by_windows_powershell_is_read(self):
+        path = self.work / "saved.json"
+        for encoding in ("utf-8-sig", "utf-16"):
+            with self.subTest(encoding=encoding):
+                path.write_bytes(json.dumps(tagged([task(1)])).encode(encoding))
+                out = io.StringIO()
+                with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(out):
+                    code = cli.main(["convert", "task-master", str(path), "--kind", "feature"])
+                self.assertEqual((code, len(json.loads(out.getvalue())["tasks"])), (0, 1))
+
     def test_a_file_nested_past_the_recursion_limit_is_refused(self):
         path = self.work / "deep.json"
         path.write_text("[" * 100000 + "]" * 100000, encoding="utf-8")

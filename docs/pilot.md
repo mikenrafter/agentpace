@@ -6,7 +6,7 @@ Sign up on [issue #68](https://github.com/mohamedzhioua/agentpace/issues/68).
 
 ## What it is
 
-- **Two cycles, in two different weeks, by 2027-01-02.** A cycle is a forecast, the work, then the actual. Then you send one short report.
+- **Two cycles, in two different weeks, by 2027-01-31.** A cycle is a forecast, the work, then the actual. Then you send one short report.
 - **agentpace sends nothing; the report is a public issue you write.** Forecasts, scores and rows stay in `~/.agentpace`. You report only the numbers the CLI printed.
 - **Contributing runs is a separate step, and optional.** It goes through `/pace-share`, which previews every row first and writes a file only after you say yes ([the skill](../skills/pace-share/SKILL.md), and [Contribute your runs](../CONTRIBUTING.md#contribute-your-runs)). The pilot does not need it.
 - **"It did not help" is a result.** So is stopping after one cycle, or before any. Report it and say why.

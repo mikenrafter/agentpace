@@ -2,7 +2,7 @@
 
 Status: approved 2026-11-07. Section 11 records the rulings. The maintainer named Fable 5.1 as the deciding expert, so later design decisions go to it and only outward steps return to the maintainer.
 
-agentpace answers "how long do coding agents really take?" from real runs. It has three parts: an open dataset, a standard-library Python CLI, and an agent skill. It always answers with a P50/P80/P90 range.
+agentpace answers "how long do coding agents really take?" from real runs. It has three parts: an open dataset, a standard-library Python CLI, and agent skills. It always answers with a P50/P80/P90 range.
 
 Numbers in this document come from a read-only aggregate probe of one maintainer's local Claude Code history on 2026-11-07. The probe read only timestamps, model ids, usage counters, tool names, error flags and two metadata keys, and printed only totals. It is not in the repo yet. Phase 1 re-derives these numbers with `agentpace ingest`, and nothing here reaches the README unless a repo command reproduces it.
 
