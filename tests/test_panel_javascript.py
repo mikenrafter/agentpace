@@ -426,10 +426,11 @@ class PanelJavaScript(unittest.TestCase):
             )
             self.assertEqual(
                 self.js(
-                    "[...document.querySelectorAll('.warnbox li')].find(w=>"
-                    "w.textContent.startsWith('1 timing runs')).textContent"
+                    "[...document.querySelectorAll('.warnbox li')]"
+                    ".filter(w=>w.textContent.includes(' timing runs over '))"
+                    ".map(w=>w.textContent)"
                 ),
-                f"1 timing runs over {label} screened from forecasts; observations retained",
+                [f"1 timing runs over {label} screened from forecasts; observations retained"],
             )
 
     def test_duration_rounds_before_choosing_minutes_or_hours(self):
