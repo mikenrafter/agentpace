@@ -383,11 +383,12 @@ class PanelJavaScript(unittest.TestCase):
     def test_limit_labels_agree_in_tail_badge_and_warning(self):
         # why: the same configured policy must not change units between visible surfaces.
         # catches: the badge using raw fractional hours or the warning keeping hour-only text.
-        for seconds, label in (
-            (86400, "1 d"),
-            (1209600, "14 d"),
-            (90061, "1 d 1 h 1 min 1 s"),
-            (5000, "1 h 23 min 20 s"),
+        for seconds, label, running_limit in (
+            (86400, "1 d", None),
+            (1209600, "14 d", None),
+            (90061, "1 d 1 h 1 min 1 s", None),
+            (5000, "1 h 23 min 20 s", None),
+            (86400, "1 d", 5000),
         ):
             plan = dict(tasks=[dict(id="next", type="wait", seconds=seconds + 60, basis="test")])
             row = local_runs.make_row(
@@ -398,10 +399,19 @@ class PanelJavaScript(unittest.TestCase):
                 project=".",
                 session="long",
             )
-            self.open_panel(plan, [row], {"max_task_seconds": seconds}, 0)
+            config = {"max_task_seconds": seconds}
+            rows = [row]
+            tail_label = label
+            if running_limit is not None:
+                config["running_tail_seconds"] = running_limit
+                tail_label = "1 h 23 min 20 s"
+                # This observation exceeds the tail, but not the task/history limit.
+                rows.append(local_runs.make_row(start=-5002, end=-1, model="sol",
+                                                kind="implementation", project=".", session="between"))
+            self.open_panel(plan, rows, config, 0)
             self.assertEqual(
                 self.js("document.querySelector('.tail-policy').textContent"),
-                f"Running tasks are planned to at most {label} more",
+                f"Running tasks are planned to at most {tail_label} more",
             )
             self.assertEqual(
                 self.js("document.querySelector('.badge.long').textContent"), f"over {label} at P80"
@@ -422,3 +432,10 @@ class PanelJavaScript(unittest.TestCase):
             self.js("[null,0,0.4,0.6,59.4,59.6,60,1440].map(dur)"),
             ["—", "0 min", "0 min", "1 min", "59 min", "1.0 h", "1.0 h", "24.0 h"],
         )
+
+    def test_hour_precision_uses_unrounded_minutes(self):
+        # why: rounding minutes first must not shift a forecast by a tenth of an hour.
+        # catches: double rounding on either side of the hour-tenth boundaries.
+        self.open_panel(*review_case())
+        self.assertEqual(self.js("[62.5,62.6,62.7,62.8,62.9,69.1,69.2,69.3,69.4].map(dur)"),
+                         ["1.0 h"] * 5 + ["1.2 h"] * 4)

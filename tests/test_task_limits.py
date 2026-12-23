@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agentpace import deliverable, eta_html, local_runs, plan_state
+from agentpace import deliverable, eta_html, local_runs, plan_state, task_limits
 
 
 class TaskLimits(unittest.TestCase):
@@ -52,7 +52,7 @@ class TaskLimits(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(
             result.stderr,
-            "agentpace: task owner-wait: estimate 10800s exceeds task limit 7200s; "
+            "agentpace: task owner-wait: estimate 3 h exceeds task limit 2 h; "
             "decompose it or recalibrate\n",
         )
         self.assertFalse(self.plan.exists())
@@ -142,10 +142,10 @@ class TaskLimits(unittest.TestCase):
         self.assertEqual(
             forecast["warnings"],
             [
-                "task allowed-wait: forecast/cut 10800s exceeds task limit 7200s; "
+                "task allowed-wait: forecast/cut 3 h exceeds task limit 2 h; "
                 "decompose it or recalibrate; "
                 "allowed: external review window",
-                "task overrun: elapsed 9000s exceeds task limit 7200s; decompose it or recalibrate",
+                "task overrun: elapsed 2 h 30 min exceeds task limit 2 h; decompose it or recalibrate",
                 "task overrun: remaining support re-forecast using bounded tail",
             ],
         )
@@ -187,7 +187,7 @@ class TaskLimits(unittest.TestCase):
         self.assertEqual(
             result["warnings"],
             [
-                "task measured-suite: forecast/cut 90s exceeds task limit 60s; "
+                "task measured-suite: forecast/cut 90 s exceeds task limit 60 s; "
                 "decompose it or recalibrate"
             ],
         )
@@ -260,3 +260,21 @@ class TaskLimits(unittest.TestCase):
         html = Path(requests[0][2]["html"]["path"]).read_text()
         self.assertLess(html.index("task allowed-wait:"), html.index('data-role="summary"'))
         self.assertLess(html.index("task overrun:"), html.index('data-role="summary"'))
+
+    def test_admission_and_warning_use_exact_readable_policy_durations(self):
+        # why: a few seconds above a large limit must not collapse into identical exponent text.
+        # catches: raw %g seconds in admission, forecasts, elapsed time or the threshold.
+        for seconds, label, estimate, elapsed in (
+            (86400, "1 d", "1 d 1 s", "1 d 2 s"),
+            (1209600, "14 d", "14 d 1 s", "14 d 2 s"),
+            (90061, "1 d 1 h 1 min 1 s", "1 d 1 h 1 min 2 s", "1 d 1 h 1 min 3 s"),
+            (5000, "1 h 23 min 20 s", "1 h 23 min 21 s", "1 h 23 min 22 s"),
+        ):
+            config = {"max_task_seconds": seconds}
+            task = dict(id="long", seconds=seconds+1, status="running", started_at=0)
+            with self.assertRaises(ValueError) as error:
+                task_limits.admit(task, config)
+            self.assertEqual(str(error.exception),
+                             f"task long: estimate {estimate} exceeds task limit {label}; decompose it or recalibrate")
+            self.assertEqual(task_limits.warnings([task], config, now=seconds+2),
+                             [f"task long: forecast/cut {estimate}; elapsed {elapsed} exceeds task limit {label}; decompose it or recalibrate"])
