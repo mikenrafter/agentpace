@@ -146,6 +146,7 @@ class TaskLimits(unittest.TestCase):
                 "decompose it or recalibrate; "
                 "allowed: external review window",
                 "task overrun: elapsed 9000s exceeds task limit 7200s; decompose it or recalibrate",
+                "task overrun: remaining support re-forecast using bounded tail",
             ],
         )
         html = eta_html.render(forecast, {"tasks": tasks})

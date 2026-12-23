@@ -45,7 +45,7 @@ Running conditional tails are truncated at two hours by default, with a warning
 and a request to decompose or re-forecast. An overrun whose remaining observations
 have collapsed to a repeated value is re-forecast with an explicitly extrapolated
 bounded tail; a cap never silently converts that uncertainty into a point estimate. `running_tail_seconds` controls the
-ceiling. Runs over two hours remain in the observation ledger but are screened
+ceiling. Runs over two hours remain in the observation ledger but are screened by the configured task duration limit (two hours by default)
 from reference distributions and on-demand quantile training. Previously
 trained quantile model artifacts must be retrained to remove old outliers.
 
@@ -57,3 +57,10 @@ prepare a text download named `<plan-id>-panel-reply.txt`; save it in Downloads
 and ask the agent to read it there. The panel never claims to have sent a reply.
 Notes can be retained in browser storage in standalone exports; hosted opaque
 origins cannot persist them. Reopening a refreshed hosted panel discards edits.
+
+Running-tail options recondition the original samples at the chosen ceiling;
+they do not clamp the three displayed quantiles independently. Completed rows
+show recorded spans or omit them. Empty and finished deliverables do not show
+three new deadlines. Combined choices say “Combined estimate” in the header,
+sheet summary and process reply. The fixed time column leaves room for the
+starts label at narrow widths.

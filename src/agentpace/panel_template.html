@@ -12,7 +12,7 @@
   --bg:#f4f4f5; --accent:#2563eb;
   --g:#15803d; --g-bg:#dcfce7; --y:#a16207; --y-bg:#fef3c7; --r:#b91c1c; --r-bg:#fee2e2;
   --t1:#2563eb; --t2:#db2777; --t3:#7c3aed; --t4:#0d9488;
-  --col:6.2em; --ms-bg:#ececf1;
+  --col:8em; --ms-bg:#ececf1;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --s-card:var(--card,#1c1c21); --s-text:var(--foreground,#f4f4f5); --s-muted:var(--muted-foreground,#a1a1aa);
@@ -178,7 +178,7 @@ details.task.done .tdesc{color:var(--s-muted)}
 .seg.scope button span.what{font-size:12px;color:var(--s-muted)}
 .seg.scope button small{white-space:nowrap}
 [hidden]{display:none!important}
-@media (max-width:520px){:root{--col:5.6em}.c{font-size:11.5px;padding:2px 4px}.c.big{font-size:13px}.ctl{grid-template-columns:1fr}.ctl label{padding:0}}
+@media (max-width:520px){:root{--col:8em}.c{font-size:11.5px;padding:2px 4px}.c.big{font-size:13px}.ctl{grid-template-columns:1fr}.ctl label{padding:0}}
 </style>
 <style>
 .slow{display:inline-block;font-size:11px;font-weight:600;color:var(--s-warn);background:color-mix(in srgb,var(--s-warn) 12%,transparent);border-radius:5px;padding:0 6px;margin:2px 0 0;white-space:nowrap}
@@ -231,7 +231,7 @@ const GLOBAL = DATA.controls;
 const ACT = {yes:'the agent can do this', you:'yours to change', 'what-if':'what-if only'};
 const ADDS = [['as','small',1.1],['am','medium',1.25],['al','large',1.45]];
 const TRIMS = [['none','as planned',1],['s','trim small',.9],['m','trim medium',.75],['l','trim large',.6]];
-const SCOPE_WHAT = Object.fromEntries(DELIVERABLES.map(d=>[d.id, Object.fromEntries([['none','as planned'],...Object.entries(d.scope.add||{}).map(([k,v])=>['a'+k,v.wording]),...Object.entries(d.scope.trim||{}).map(([k,v])=>[k,v.wording])])]));
+const SCOPE_WHAT = Object.fromEntries(DELIVERABLES.map(d=>[d.id, Object.fromEntries([['none',d.planned_scope],...Object.entries(d.scope.add||{}).map(([k,v])=>['a'+k,v.wording]),...Object.entries(d.scope.trim||{}).map(([k,v])=>[k,v.wording])])]));
 const LSKEY='agentpace-panel-'+DATA.plan_id;
 const fresh = () => ({g:Object.fromEntries(GLOBAL.map(c=>[c.k,c.def])), adds:{}, trim:{}, notes:{}});
 let S = fresh();
@@ -246,8 +246,9 @@ const PARTS = {owner:['👤','your reads'], machine:['⚙','builds'], agent:['�
 const ALL=DELIVERABLES.flatMap(d=>d.tracks.flatMap(t=>t.ms.flatMap(m=>m.tasks.map(k=>({...k,deliverable:d.id,track:t.id,midpoint:m.n})))));
 const ORDER=DATA.order.map(id=>ALL.find(k=>k.id===id)).filter(Boolean);
 function taskDur(k,q,st){
- let v=k.rd[q];
- if(q===0&&st.g.policy!=='plan')v=k.policy[st.g.policy];
+ const tail=k.st==='running'?k.tails[String(optVal(st,'tail'))]:null;
+ let v=tail?tail[['commit','p50','p80'][q]]/60:k.rd[q];
+ if(q===0&&st.g.policy!=='plan')v=tail?tail.policy_cuts[st.g.policy]/60:k.policy[st.g.policy];
  if(k.kind==='owner')v*=optVal(st,'owner');
  if(k.kind==='machine')v*=optVal(st,'boxes')*optVal(st,'host');
  if(k.kind==='agent'){
@@ -255,7 +256,7 @@ function taskDur(k,q,st){
   for(const a of st.adds[d.id]||[])v*=d.scope.add?.[a.slice(1)]?.factor||1;
   v*=d.scope.trim?.[st.trim[d.id]]?.factor||1;
  }
- if(k.st==='running')v=Math.min(v,optVal(st,'tail')/60);
+
  return v;
 }
 function simulate(st){
@@ -314,6 +315,8 @@ const slowest = (sim,key) => { const p = sim.parts[key]; if(!p) return ''; const
   return `<span class="slow" title="Slowest part here: ${PARTS[k][1]}"><b>${PARTS[k][0]}</b> ${PARTS[k][1]} ${dur(v)}</span>`; };
 
 const cols = (m) => '<span class="tri">'+['g','y','r'].map((k,q)=>`<span class="c ${k}">${clk(m[q])}</span>`).join('')+'</span>';
+const absoluteClock = at => {const d=new Date(at*1000);return (d.toDateString()===today?fmt:fmtDay).format(d);};
+const limitLabel = s => s>=3600?`${s/3600} h`:`${s/60} min`;
 const closest = (a,d) => {const known=[0,1,2].filter(q=>d[q]!=null);return known.length?['g','y','r'][known.reduce((b,q)=>Math.abs(a-d[q])<Math.abs(a-d[b])?q:b)]: '';};
 const took = (a,d) => `<span class="tri"><span class="c lab took ${closest(a,d)}"><i>took</i>${dur(a)}</span><span class="c lab" style="color:var(--s-muted);font-weight:500;font-size:10.5px"><i>median</i>${dur(d[1])}</span></span>`;
 const wide = (m, base) => `<div class="wide">${[['g','Commit'],['y','Median'],['r','Slip P80']].map(([k,l],q)=>`<div class="e ${k}"><span>${l}</span><b>${clk(m[q])}</b><span>${Math.abs(m[q]-base[q])<1?'in '+dur(m[q]):signed(m[q]-base[q])+' vs plan'}</span></div>`).join('')}</div>`;
@@ -326,10 +329,12 @@ const wqFlat = w => w ? `<span class="wqflat ${w.done?'done':''}"><b>${wqLead(w)
 function taskRow(k, sim){
   const e = sim.out['task.'+k.id]; const run = k.st==='running';
   return `<details data-key="task:${escapeHTML(k.id)}" class="task ${run?'running':''} ${k.st==='done'?'done':''}"><summary class="row"><span><span class="tline1"><span class="chev">›</span>${run?'<span class="pulse"></span> ':''}<span class="tdesc">${escapeHTML(k.desc||k.id)}</span><span class="tid">${escapeHTML(k.id)}</span></span><span class="tline2">${whoChip(k)}${run?` <span class="el ${k.over?'over':''}">${dur(k.el)} of ~${dur(k.d[1])}</span>`:''}${k.wait?' <span class="slow"><b>⧗</b> waits for a slot</span>':''}</span></span>${k.st==='done'?(k.actual_known?took(k.act,k.d):''):cols(e.end)}</summary>
-  <div class="tbody">${k.crit?'<span class="badge crit">critical path</span>':''}${k.d[2]>120?'<span class="badge long">over 2 h at P80</span>':''}
-   <dl class="grid"><dt>Status</dt><dd>${k.st==='done'?'complete':k.st}</dd><dt>Runs</dt><dd>${clk(e.start[1])} → ${clk(e.end[1])} (median)</dd>
-   <dt>Commit cut</dt><dd>${dur(k.d[0])} at ${S.g.policy==='plan'?k.policy_label:GLOBAL.find(c=>c.k==='policy').opts.find(o=>o[0]===S.g.policy)[1]}</dd>
-   <dt>Median</dt><dd>${dur(k.d[1])}</dd><dt>P80</dt><dd>${dur(k.d[2])}</dd>${k.el!=null?`<dt>Elapsed</dt><dd>${dur(k.el)}</dd>`:''}
+  <div class="tbody">${k.crit?'<span class="badge crit">critical path</span>':''}${k.d[2]>DATA.task_limit_s/60?`<span class="badge long">over ${limitLabel(DATA.task_limit_s)} at P80</span>`:''}
+   <dl class="grid"><dt>Status</dt><dd>${escapeHTML(k.st==='done'?'complete':k.st)}</dd>
+   ${k.st==='done'?(k.actual_times?`<dt>Runs</dt><dd>${absoluteClock(k.actual_times[0])} → ${absoluteClock(k.actual_times[1])} (recorded)</dd>`:''):`<dt>Runs</dt><dd>${clk(e.start[1])} → ${clk(e.end[1])} (median)</dd><dt>Commit cut</dt><dd>${dur(e.end[0]-e.start[0])} at ${escapeHTML(S.g.policy==='plan'?k.policy_label:GLOBAL.find(c=>c.k==='policy').opts.find(o=>o[0]===S.g.policy)[1])}</dd>`}
+   ${(k.st!=='done'||k.d[1]!=null)?`<dt>Median</dt><dd>${dur(k.st==='done'?k.d[1]:e.end[1]-e.start[1])}</dd>`:''}
+   ${k.st!=='done'?`<dt>P80</dt><dd>${dur(e.end[2]-e.start[2])}</dd>`:''}
+   ${k.el!=null?`<dt>Elapsed</dt><dd>${dur(k.el)}</dd>`:''}
    <dt>After</dt><dd class="tid">${escapeHTML(k.after)}</dd></dl>${k.wait?'<p class="note" style="font-style:normal">One more agent would start this sooner (try "Agents at once").</p>':''}${k.note?`<p class="note">${escapeHTML(k.note)}</p>`:''}</div></details>`;
 }
 
@@ -339,22 +344,22 @@ function render(){
   const isOpen = (key, def) => key in openState ? openState[key] : def;
   const sim = simulate(S);
   const running = DELIVERABLES.flatMap(D=>D.tracks.flatMap(T=>T.ms.flatMap(M=>M.tasks.filter(k=>k.st==='running').map(k=>({k,T,M,D})))));
-  document.getElementById('runnow').innerHTML = `<h1>Running now · ${running.length}</h1>` + running.map(({k,T,M,D})=>{const over=k.over;
+  document.getElementById('runnow').innerHTML = `<h1>Running now · ${running.length}${sim.estimated?' · <span class="estimate-notice">Combined estimate</span>':''}</h1>` + running.map(({k,T,M,D})=>{const over=k.over;
     return `<div class="rn" style="--tc:var(${T.c})"><div class="row"><span><span class="pulse"></span> <b class="tdesc">${escapeHTML(k.desc||k.id)}</b> <span class="tid" style="font-size:11px;color:var(--s-muted)">${escapeHTML(k.id)}</span><br>${whoChip(k)} <span class="el ${over?'over':''}">${dur(k.el)} of ~${dur(k.d[1])}</span><br><span class="small muted">${escapeHTML(D.name)} · towards ${escapeHTML(M.n)}</span></span>${cols(sim.out['task.'+k.id].end)}</div>
      <div class="prog"><i class="${over?'over':''}" style="width:${Math.min(100,100*k.el/Math.max(1,k.d[2]))}%"></i></div></div>`}).join('');
 
   document.getElementById('sections').innerHTML = DELIVERABLES.map(D=>{
     const tracks = D.tracks.map((T,ti)=>{const all=T.ms.flatMap(M=>M.tasks), nrun=all.filter(k=>k.st==='running').length, ndone=all.filter(k=>k.st==='done').length;
       const tEnd = sim.ends[D.id+'.'+T.id], tStart = sim.out[D.id+'.'+T.id+'.'+T.ms[0].id].start, tk = 'tr:'+D.id+'.'+T.id;
-      return `<details class="track" data-key="${escapeHTML(tk)}" style="--tc:var(${T.c})" ${isOpen(tk, nrun>0||ti===0)?'open':''}><summary><div class="row"><span><span class="chev">›</span><span class="tn">${escapeHTML(T.name)}</span>${nrun?`<span class="runcount">${nrun} running</span>`:''}<br>${slowest(sim,D.id+'.'+T.id)}</span>${trackCols(tStart,tEnd)}</div>
+      return `<details class="track" data-key="${escapeHTML(tk)}" style="--tc:var(${T.c})" ${isOpen(tk, nrun>0||ti===0)?'open':''}><summary><div class="row"><span><span class="chev">›</span><span class="tn">${escapeHTML(T.name)}</span>${nrun?`<span class="runcount">${nrun} running</span>`:''}<br>${slowest(sim,D.id+'.'+T.id)}</span>${!all.length?'<span class="muted">nothing planned</span>':ndone===all.length?'<span class="muted">done</span>':trackCols(tStart,tEnd)}</div>
         <div class="small muted" style="margin-left:12px">Endpoint: ${escapeHTML(T.ms[T.ms.length-1].n)} · ${ndone} of ${all.length} tasks done</div><div class="bar"><i style="width:${Math.round(100*ndone/Math.max(1,all.length))}%"></i></div></summary>
         ${T.ms.map(M=>{const key=D.id+'.'+T.id+'.'+M.id, e=sim.out[key]; const complete=M.hit||M.tasks.every(k=>k.st==='done');
           const act=M.actual, plan=[null,null,null], mk='ms:'+key;
-          return `<details class="ms ${M.end?'end':''} ${complete?'hit':''}" data-key="${escapeHTML(mk)}" ${isOpen(mk,!complete)?'open':''}><summary><div class="row"><span class="msh"><span class="chev">›</span><span class="glyph"></span><span class="txt"><span class="msn">${escapeHTML(M.n)}${M.sub?` <small>${escapeHTML(M.sub)}</small>`:''}</span>${complete?'':'<br>'+slowest(sim,key)}${M.wq?wqFlat(M.wq):''}</span></span>${complete?(act!=null?took(act,plan):''):cols(e.end)}</div></summary>${M.tasks.map(k=>taskRow(k,sim)).join('')}</details>`}).join('')}</details>`}).join('');
+          return `<details class="ms ${M.end?'end':''} ${complete?'hit':''}" data-key="${escapeHTML(mk)}" ${isOpen(mk,!complete)?'open':''}><summary><div class="row"><span class="msh"><span class="chev">›</span><span class="glyph"></span><span class="txt"><span class="msn">${escapeHTML(M.n)}${M.sub?` <small>${escapeHTML(M.sub)}</small>`:''}</span>${complete?'':'<br>'+slowest(sim,key)}${M.wq?wqFlat(M.wq):''}</span></span>${!M.tasks.length?'<span class="muted">nothing planned</span>':complete?(act!=null?took(act,plan):''):cols(e.end)}</div></summary>${M.tasks.map(k=>taskRow(k,sim)).join('')}</details>`}).join('')}</details>`}).join('');
     const tr = S.trim[D.id]||'none', ad = S.adds[D.id]||[], dk='dl:'+D.id;
     const tryScope = st2 => simulate(st2).ends[D.id][1]-sim.ends[D.id][1];
     const delta = dv => `<small class="${dv<-0.5?'faster':dv>0.5?'slower':''}">${Math.abs(dv)<0.5?'—':signed(dv)}</small>`;
-    return `<details class="card dsec" data-key="${escapeHTML(dk)}" ${isOpen(dk,false)?'open':''}><summary><h2><span class="chev">›</span>${escapeHTML(D.name)}</h2>${wide(sim.ends[D.id],BASE.ends[D.id])}<div class="dmeta">${slowest(sim,D.id)}</div></summary>
+    return `<details class="card dsec" data-key="${escapeHTML(dk)}" ${isOpen(dk,false)?'open':''}><summary><h2><span class="chev">›</span>${escapeHTML(D.name)}</h2>${D.state==='open'?wide(sim.ends[D.id],BASE.ends[D.id]):`<div class="delivery-state muted">${D.state==='empty'?'nothing planned':'done'}</div>`}<div class="dmeta">${slowest(sim,D.id)}</div></summary>
       <p class="dw">Done when: ${escapeHTML(D.done)}</p>${D.wq.map(wqFold).join('')}
       ${tracks}
       <div class="dctl"><p class="scopegrp">Add (pick any)</p><div class="seg scope">${ADDS.filter(([v])=>D.scope.add?.[v.slice(1)]).map(([v,l])=>{const on=ad.includes(v);const next=on?ad.filter(x=>x!==v):[...ad,v];
@@ -377,11 +382,13 @@ function render(){
 function processText(){
   const sim=simulate(S), last=DELIVERABLES[DELIVERABLES.length-1].id;
   const changed = GLOBAL.filter(c=>S.g[c.k]!==c.def);
-  if(!changed.length) return 'Process changes: none (as planned).';
-  return 'Process changes for the agent:\n' + changed.map(c=>`- ${c.label}: ${c.opts.find(o=>o[0]===S.g[c.k])[1]} (${ACT[c.act]})`).join('\n') +
+  const prefix=sim.estimated?'Combined estimate. ':'';
+  if(!changed.length) return prefix+'Process changes: none (as planned).';
+  return prefix+'Process changes for the agent:\n' + changed.map(c=>`- ${c.label}: ${c.opts.find(o=>o[0]===S.g[c.k])[1]} (${ACT[c.act]})`).join('\n') +
     `\nResult: ${DELIVERABLES.map(D=>`${D.name} median ${clk(sim.ends[D.id][1])} (${signed(sim.ends[D.id][1]-BASE.ends[D.id][1])})`).join('; ')}`;
 }
 function summaryText(D){
+  if(D.state!=='open')return `Deliverable: ${D.name}\nStatus: ${D.state==='empty'?'nothing planned':'done'}\nNotes: ${(S.notes[D.id]||'').trim()||'none'}`;
   const sim = simulate(S), e = sim.ends[D.id], b = BASE.ends[D.id], ad = S.adds[D.id]||[];
   return `Deliverable: ${D.name}\nScope: ${ad.length?'add '+ad.map(a=>SCOPE_WHAT[D.id][a]).join(' + ')+'; ':''}${(S.trim[D.id]||'none')==='none'?'no trim':TRIMS.find(x=>x[0]===S.trim[D.id])[1]+': '+SCOPE_WHAT[D.id][S.trim[D.id]]}\n`+
     `${sim.estimated?'Combined estimate. ':''}Commit ${clk(e[0])} (${signed(e[0]-b[0])}), median ${clk(e[1])} (${signed(e[1]-b[1])}), P80 ${clk(e[2])} (${signed(e[2]-b[2])})\n`+
@@ -395,7 +402,7 @@ function fillSummaries(announce){
 function sheetSummary(){
   const sim=simulate(S), last=DELIVERABLES[DELIVERABLES.length-1].id, dv=sim.ends[last][1]-BASE.ends[last][1];
   const changed=GLOBAL.filter(c=>S.g[c.k]!==c.def).map(c=>`${c.label.toLowerCase()} ${c.opts.find(o=>o[0]===S.g[c.k])[1]}`);
-  document.getElementById('sheetsum').innerHTML = `Try changes <small>· ${changed.length?changed.join(', ')+' · median '+signed(dv):'as planned'}</small>`;
+  document.getElementById('sheetsum').innerHTML = `${sim.estimated?'Combined estimate · ':''}Try changes <small>· ${changed.length?changed.join(', ')+' · median '+signed(dv):sim.estimated?'scope changes':'as planned'}</small>`;
 }
 function bind(){
   document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{S.g[b.dataset.g]=b.dataset.v;save();render();});
