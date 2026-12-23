@@ -97,9 +97,9 @@ def build(result, plan):
     tasks = deliverable.ordered(p["tasks"])
     summaries = {s["id"]: s for s in result["tasks"]}
     live = local_runs.workq_text(p.get("cwd", "."), p.get("workq_session"))
-    texts = {str(n): text for n, text in p.get("workq_cache", {}).items()}
-    texts.update({str(n): text for n, text in (live or {}).items()})
     linked = plan_layout.referenced_workq(p)
+    texts = {str(n): p["workq_cache"][str(n)] for n in linked if str(n) in p.get("workq_cache", {})}
+    texts.update({str(n): live[n] for n in linked if live and n in live})
     warnings = list(result.get("warnings", []))
     if linked and (live is None or any(n not in live for n in linked)):
         warnings.append(

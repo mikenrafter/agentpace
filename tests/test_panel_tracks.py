@@ -260,6 +260,11 @@ class PanelTracks(unittest.TestCase):
             saved = plan_state.load(path)
             self.assertEqual(saved.get("workq_cache"), {"116": text})
             result = deliverable.simulate(saved, [], {}, now=100, draws=100)
+            with patch.object(
+                local_runs, "workq_text", return_value={116: text, 999: "unrelated item"}
+            ):
+                online = panel_model.build(result, saved)
+            self.assertEqual(online["workq"], {"116": text})
             with patch.object(local_runs, "workq_text", return_value=None):
                 model = panel_model.build(result, saved)
             self.assertEqual(model["workq"]["116"], text)
