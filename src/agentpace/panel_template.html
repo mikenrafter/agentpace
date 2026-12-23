@@ -220,6 +220,7 @@ const signed = m => (m<0?'−':'+')+dur(Math.abs(m));
 const ROLE = {implementation:['#1a7f37','Green: builds'], fix:['#1a7f37','Green: builds'], 'install chain':['#1a7f37','Green: builds'], deliver:['#1a7f37','Green: builds'],
  review:['#bf3989','Reviewer'], design:['#8250df','Orchestrator / design'], 'blind probes':['#cf222e','Red: probes the mapping'], 'designed probes':['#cf222e','Red: probes the mapping'],
  tests:['#cf222e','Red: writes tests'], 'white-box':['white','White-box tests']};
+Object.assign(ROLE,{green:ROLE.implementation,red:ROLE.tests,probe:ROLE.tests,orchestrate:ROLE.design,orchestration:ROLE.design,install:ROLE.implementation,testing:ROLE.tests});
 const RADAR = '<svg class="radar" viewBox="20 3 24 24" width="14" height="14" aria-hidden="true"><circle cx="32" cy="15" r="11" fill="#1f2937" stroke="#475569" stroke-width=".8"/><polygon points="32,7 39,11 39,19 32,23 25,19 25,11" fill="none" stroke="#94a3b8" stroke-width=".8"/><polygon points="32,9 36,13 38,18 32,19 27,17 26,12" fill="#f59e0b" fill-opacity=".35" stroke="#f59e0b"/></svg>';
 const roleMark = k => k.role==='review' ? `<span class="rmk" title="Review (scored)">${RADAR}</span>` : k.kind==='owner' ? '<span class="ri" style="--rc:#1b7c83" title="You"></span>' : k.kind==='machine' ? '<span class="ri tool" style="--rc:#59636e" title="Tool step"></span>' :
   (r => r ? (r[0]==='white'?`<span class="ri white" title="${r[1]}"></span>`:`<span class="ri" style="--rc:${r[0]}" title="${r[1]}"></span>`) : '')(ROLE[k.role]);
