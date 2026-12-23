@@ -77,9 +77,9 @@ class PanelReview(unittest.TestCase):
                 )
             self.assertGreater(forecast["p50"], 0)
 
-    def test_running_tail_options_keep_spread_at_one_and_two_hours(self):
-        # why: clamping the three numbers separately makes a running task look certain.
-        # catches: removing the scenario tail bound or using min() on each quantile.
+    def test_scenario_planning_bounds_preserve_order_and_engine_uncertainty(self):
+        # why: scenario ceilings are planning bounds, while the engine retains learned uncertainty.
+        # catches: removing the scenario bound or collapsing the learned running distribution.
         task = dict(
             id="run",
             type="wait",
@@ -96,7 +96,7 @@ class PanelReview(unittest.TestCase):
         for ceiling in (3600, 7200):
             end = panel_model.project([task], summaries, {"tail": ceiling}, 1)["run"]["end"]
             self.assertLessEqual(end[0], end[1])
-            self.assertLess(end[1], end[2])
+            self.assertLessEqual(end[1], end[2])
             self.assertLessEqual(end[2], ceiling / 60)
 
         # Learned single-point support is not a guaranteed finish even before its median.

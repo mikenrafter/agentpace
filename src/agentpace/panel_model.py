@@ -59,45 +59,39 @@ GLOBAL = [
         k="tail",
         label="Running-task tails",
         act="yes",
-        opts=[["cap", "capped at 2 h", 7200], ["short", "re-forecast at 1 h", 3600]],
+        opts=[["cap", "capped at 2 h", 7200]],
         def_="cap",
     ),
 ]
 
 
 def tail_values(summary, ceiling):
-    """Recondition the original running distribution for this scenario's ceiling."""
-    pairs = summary.get("forecast_pairs")
-    if not pairs:
-        pairs = [
-            (summary[key] + summary.get("elapsed_s", 0), 1) for key in ("commit", "p50", "p80")
-        ]
-    result = run_forecast.bounded_remaining(
-        pairs, summary.get("elapsed_s", 0), ceiling, require_spread=summary.get("type") == "agent"
-    )
+    """Preserve the ETA distribution and apply a planning ceiling without refitting."""
+    pairs = summary.get("remaining_pairs")
+    if pairs:
+        bounded = [(min(v, ceiling), w) for v, w in pairs]
+        return dict(
+            commit=run_forecast.weighted_quantile(bounded, summary.get("quantile", 0.4)),
+            p50=run_forecast.weighted_quantile(bounded, 0.5),
+            p80=run_forecast.weighted_quantile(bounded, 0.8),
+            policy_cuts={
+                key: run_forecast.weighted_quantile(bounded, q)
+                for key, q in (("aggr", 0.3), ("bal", 0.4), ("safe", 0.5))
+            },
+        )
     return dict(
-        commit=run_forecast.weighted_quantile(result["pairs"], summary.get("quantile", 0.4)),
-        p50=result["p50"],
-        p80=result["p80"],
-        policy_cuts={
-            key: run_forecast.weighted_quantile(result["pairs"], q)
-            for key, q in (("aggr", 0.3), ("bal", 0.4), ("safe", 0.5))
-        },
+        **{k: min(summary[k], ceiling) for k in ("commit", "p50", "p80")},
+        policy_cuts={k: min(v, ceiling) for k, v in summary["policy_cuts"].items()},
     )
 
 
 def project(tasks, summaries, state, cap):
     """Run scenario durations through the scheduler; caps bound distributions, not clocks."""
-    tails = {
-        t["id"]: tail_values(summaries[t["id"]], state.get("tail", 7200))
-        for t in tasks
-        if t.get("status") == "running"
-    }
     runs = []
     for q, key in enumerate(("commit", "p50", "p80")):
         durations = {}
         for task in tasks:
-            summary = tails.get(task["id"], summaries[task["id"]])
+            summary = summaries[task["id"]]
             seconds = summary[key]
             typ = task.get("type", "agent")
             if q == 0 and state.get("policy", "plan") != "plan":
@@ -107,6 +101,14 @@ def project(tasks, summaries, state, cap):
             elif typ == "machine":
                 seconds *= state.get("boxes", 1) * state.get("host", 1)
             seconds *= state.get("scope", {}).get(task["track"], 1) if typ == "agent" else 1
+            if task.get("status") == "running":
+                seconds = min(
+                    seconds,
+                    state.get(
+                        "tail",
+                        summary.get("tail_ceiling") or 7200,
+                    ),
+                )
             durations[task["id"]] = seconds
         runs.append(deliverable.timeline(tasks, durations, cap)["tasks"])
     return {
@@ -135,6 +137,15 @@ def build(result, plan):
         )
     elif linked and not live:
         warnings.append("workq empty; showing saved work items" if texts else "workq empty")
+    elif linked and live:
+        missing = sorted(n for n in linked if n not in live)
+        if missing:
+            warnings.append(
+                "workq missing linked items: "
+                + ", ".join(map(str, missing))
+                + "; showing saved prose where available"
+            )
+    ceiling = result.get("running_tail_seconds", result.get("task_limit_s", 7200))
     ds = []
     for d in p["deliverables"]:
         tracks = []
@@ -170,7 +181,7 @@ def build(result, plan):
                             ]
                             if all(task.get(k) is not None for k in ("started_at", "ended_at"))
                             else None,
-                            tails={str(cap): tail_values(s, cap) for cap in (3600, 7200)}
+                            tails={f"{ceiling:g}": tail_values(s, ceiling)}
                             if s["status"] == "running"
                             else {},
                             after=", ".join(task.get("depends_on", [])) or "—",
@@ -257,6 +268,7 @@ def build(result, plan):
             )
         )
     controls = [dict(copy.deepcopy(c), **{"def": c["def_"]}) for c in GLOBAL]
+    controls[-1]["opts"] = [["cap", f"capped at {ceiling / 3600:g} h", ceiling]]
     cap = result.get("agent_cap", 1)
     controls[0]["def"] = str(cap)
     if not any(o[0] == str(cap) for o in controls[0]["opts"]):
@@ -287,6 +299,7 @@ def build(result, plan):
         now=result.get("now", 0),
         clock=result.get("clock", "locale"),
         task_limit_s=result.get("task_limit_s", 7200),
+        running_tail_seconds=ceiling,
         deliverables=ds,
         workq=texts,
         controls=controls,

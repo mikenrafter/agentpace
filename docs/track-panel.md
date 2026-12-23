@@ -58,9 +58,19 @@ and ask the agent to read it there. The panel never claims to have sent a reply.
 Notes can be retained in browser storage in standalone exports; hosted opaque
 origins cannot persist them. Reopening a refreshed hosted panel discards edits.
 
-Running-tail options recondition the original samples at the chosen ceiling;
-they do not clamp the three displayed quantiles independently. Completed rows
-show recorded spans or omit them. Empty and finished deliverables do not show
-three new deadlines. Combined choices say “Combined estimate” in the header,
-sheet summary and process reply. The fixed time column leaves room for the
-starts label at narrow widths.
+The running-tail card shows the configured `running_tail_seconds`, falling back to
+`max_task_seconds` (two hours by default). It preserves the ETA's conditioned
+samples. Scenario factors apply before the final planning bound; reaching that
+bound shows a request to split or re-forecast, rather than fitting a faster tail.
+There is no separate one-hour re-forecast option.
+
+`eta --json` includes diagnostic weighted sample pairs on running task summaries:
+`forecast_pairs` are original total-duration samples before elapsed conditioning;
+`remaining_pairs` are conditioned, bounded remaining-duration samples. Each pair
+is `[seconds, weight]`, not a new independent observation. Both are null on
+non-running tasks. `tail_ceiling` records the effective remaining-time bound.
+
+Completed rows show recorded spans or omit them. Empty and finished deliverables
+do not show three new deadlines. Combined choices say “Combined estimate” in the
+header, sheet summary and process reply. At narrow widths, the slowest-part badge
+occupies its own full-width line below the title.
