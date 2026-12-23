@@ -10,7 +10,7 @@
       "status": "done",
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Residual probes",
+      "desc": "Add the residual probe tooling",
       "role": "green"
     },
     {
@@ -22,7 +22,7 @@
       "status": "done",
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Checkset change cost",
+      "desc": "Add the checkset change-cost checks",
       "role": "green"
     },
     {
@@ -34,7 +34,7 @@
       "status": "done",
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Lessons ledger",
+      "desc": "Write the lessons ledger",
       "role": "research"
     },
     {
@@ -50,7 +50,7 @@
       ],
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fable r1",
+      "desc": "Review the residual and checkset tooling",
       "role": "review"
     },
     {
@@ -65,7 +65,7 @@
       ],
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fix r1",
+      "desc": "Fix Fable round-1 findings",
       "role": "fix"
     },
     {
@@ -80,7 +80,7 @@
       ],
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fable r2",
+      "desc": "Review the round-1 fixes",
       "role": "review"
     },
     {
@@ -95,7 +95,7 @@
       ],
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fix r2",
+      "desc": "Fix Fable round-2 findings",
       "role": "fix"
     },
     {
@@ -112,7 +112,7 @@
       "ended_at": 1798015288.177403,
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fable r3",
+      "desc": "Review the round-2 fixes",
       "role": "review"
     },
     {
@@ -128,7 +128,7 @@
       "notes": "re-forecast 02:05 MST: patch done, final nix build queued on qex",
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Rtk passthrough",
+      "desc": "Build the patched rtk",
       "role": "green"
     },
     {
@@ -146,7 +146,7 @@
       "notes": "re-forecast 02:05 MST: S1-S10 + block default, Sol",
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Fix r3",
+      "desc": "Fix Fable round-3 findings in residual",
       "role": "fix"
     },
     {
@@ -162,7 +162,7 @@
       "forecast_s": 776.0609998703003,
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Demo and page",
+      "desc": "Rerun the demo, write the sign-off page",
       "role": "orchestrate"
     },
     {
@@ -177,7 +177,7 @@
       "forecast_s": 1800.0,
       "track": "tools",
       "midpoint": "tools-work",
-      "desc": "Owner signoff",
+      "desc": "Read the page and approve the install",
       "role": "owner replies"
     },
     {
@@ -192,7 +192,7 @@
       "forecast_s": 776.0609998703003,
       "track": "tools",
       "midpoint": "tools-end",
-      "desc": "Install",
+      "desc": "Install the four tools and verify",
       "role": "install"
     },
     {
@@ -206,7 +206,7 @@
       "ended_at": 1798015288.177403,
       "track": "walk",
       "midpoint": "walk-work",
-      "desc": "Alarm faults",
+      "desc": "Prepare the alarm fault walk",
       "role": "orchestrate"
     },
     {
@@ -222,7 +222,7 @@
       "forecast_s": 1132.425999879837,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Phase2 probes",
+      "desc": "Run the blind and designed probes",
       "role": "probe"
     },
     {
@@ -239,7 +239,7 @@
       "ended_at": 1798015705.4739811,
       "track": "walk",
       "midpoint": "walk-work",
-      "desc": "Faults walk 1",
+      "desc": "Answer the first fault-walk questions",
       "role": "owner replies"
     },
     {
@@ -256,7 +256,7 @@
       "started_at": 1798014805.4739811,
       "track": "walk",
       "midpoint": "walk-work",
-      "desc": "Faults walk 2",
+      "desc": "Answer the second fault-walk questions",
       "role": "owner replies"
     },
     {
@@ -273,7 +273,7 @@
       "started_at": 1798014805.4739811,
       "track": "walk",
       "midpoint": "walk-work",
-      "desc": "Faults walk 3",
+      "desc": "Answer the third fault-walk questions",
       "role": "owner replies"
     },
     {
@@ -289,7 +289,7 @@
       "started_at": 1798015705.4739811,
       "track": "walk",
       "midpoint": "walk-work",
-      "desc": "Faults walk 4",
+      "desc": "Answer the fault-walk follow-ups",
       "role": "owner replies"
     },
     {
@@ -305,7 +305,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Purpose walk",
+      "desc": "Walk the purpose with isolated personas",
       "role": "design"
     },
     {
@@ -320,7 +320,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Stressor walk",
+      "desc": "Walk the stressors with isolated personas",
       "role": "design"
     },
     {
@@ -335,7 +335,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Data draft",
+      "desc": "Draft the data foundation",
       "role": "design"
     },
     {
@@ -349,7 +349,7 @@
       "forecast_s": 1800.0,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Data owner",
+      "desc": "Read and approve the data draft",
       "role": "owner replies"
     },
     {
@@ -364,7 +364,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-end",
-      "desc": "Data spec",
+      "desc": "Write the data specification",
       "role": "design"
     },
     {
@@ -379,7 +379,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Band link draft",
+      "desc": "Draft the band-link foundation",
       "role": "design"
     },
     {
@@ -393,7 +393,7 @@
       "forecast_s": 1800.0,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Band link owner",
+      "desc": "Read and approve the band-link draft",
       "role": "owner replies"
     },
     {
@@ -408,7 +408,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-end",
-      "desc": "Band link spec",
+      "desc": "Write the band-link specification",
       "role": "design"
     },
     {
@@ -423,7 +423,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Haptics draft",
+      "desc": "Draft the haptics foundation",
       "role": "design"
     },
     {
@@ -437,7 +437,7 @@
       "forecast_s": 1800.0,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Haptics owner",
+      "desc": "Read and approve the haptics draft",
       "role": "owner replies"
     },
     {
@@ -452,7 +452,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-end",
-      "desc": "Haptics spec",
+      "desc": "Write the haptics specification",
       "role": "design"
     },
     {
@@ -467,7 +467,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Gestures draft",
+      "desc": "Draft the gestures foundation",
       "role": "design"
     },
     {
@@ -481,7 +481,7 @@
       "forecast_s": 1800.0,
       "track": "design",
       "midpoint": "design-work",
-      "desc": "Gestures owner",
+      "desc": "Read and approve the gestures draft",
       "role": "owner replies"
     },
     {
@@ -496,7 +496,7 @@
       "forecast_s": 846.6010000705719,
       "track": "design",
       "midpoint": "design-end",
-      "desc": "Gestures spec",
+      "desc": "Write the gestures specification",
       "role": "design"
     },
     {
@@ -512,7 +512,7 @@
       "notes": "Opus 5.6: FW-1/2/3/7 on pilot/alarm-faults",
       "track": "changes",
       "midpoint": "changes-end",
-      "desc": "Walk changes",
+      "desc": "Add your walk answers to the fixes",
       "role": "fix"
     }
   ],
@@ -704,6 +704,20 @@
         "number": 119,
         "relation": "closes"
       }
+    }
+  ],
+  "workq_session": "3b1a3550-9c0e-4123-b300-eef7709d5a3f",
+  "workq_cache": {
+    "116": "\ud83e\uddf0 review-ledger init copies --threat-model into the shared review/threat-model.md, overwriting other ledgers' model; keep it per ledger (mstack)",
+    "117": "\ud83e\uddf0 tq/pattern-core: TQ_DART_GRAMMAR exports tree_sitter_dart but pattern-core looks up tree_sitter_dart_tq (undefined symbol in tq children); see edge.research/restructure/tooling/demo-findings.md",
+    "118": "agentpace: an overrunning running task blows up the tail (rtk task 83 min vs 19 min forecast gave slip P80 5,656 min / 94 h); cap or warn, and re-forecast prompt",
+    "119": "\ud83d\udce6 Faults APK: B112 + four oversleep fault fixes + walk answers FW-1/2/3/7, Fable-reviewed, sent to the phone"
+  },
+  "events": [
+    {
+      "action": "deliverables",
+      "at": 1798021789.1950562,
+      "id": "tools"
     }
   ]
 }
