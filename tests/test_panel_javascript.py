@@ -271,12 +271,22 @@ class PanelJavaScript(unittest.TestCase):
             ],
         )
         self.open_panel(plan, rows, dict(clock="24h", forecast_method="reference"), 100)
-        self.assertFalse(self.js("document.querySelector('[data-key=\"task:agent\"]').textContent.includes('Planning bound reached')"))
+        self.assertFalse(
+            self.js(
+                "document.querySelector('[data-key=\"task:agent\"]').textContent."
+                "includes('Planning bound reached')"
+            )
+        )
         self.js(
             'document.querySelector(\'[data-g="cap"][data-v="2"]\').click();docum'
             'ent.querySelector(\'[data-add="open"][data-v="as"]\').click()'
         )
-        self.assertTrue(self.js("document.querySelector('[data-key=\"task:agent\"]').textContent.includes('Planning bound reached')"))
+        self.assertTrue(
+            self.js(
+                "document.querySelector('[data-key=\"task:agent\"]').textContent."
+                "includes('Planning bound reached')"
+            )
+        )
         self.assertEqual(
             self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[2]"),
             120,
@@ -302,23 +312,39 @@ class PanelJavaScript(unittest.TestCase):
 
     def test_narrow_badges_warnings_and_scope_reply(self):
         # why: these visible guarantees previously survived mutation of the shipped page.
-        # catches: inline narrow badges, unescaped warnings, missing reply prefix or stale scope header.
+        # catches: inline narrow badges, unescaped warnings, missing prefix or stale scope header.
         plan, rows, config, now = review_case()
         config["running_tail_seconds"] = 4980
         warning = '<svg onload="window.warningExecuted=1"></svg> visible warning'
         self.open_panel(plan, rows, config, now, warnings=[warning])
         self.assertEqual(self.js("document.querySelector('.warnbox li').textContent"), warning)
         self.assertIsNone(self.js("window.warningExecuted"))
-        self.assertEqual(self.js("document.querySelector('.tail-policy').textContent"),
-                         "Running tasks are planned to at most 1 h 23 min more")
+        self.assertEqual(
+            self.js("document.querySelector('.tail-policy').textContent"),
+            "Running tasks are planned to at most 1 h 23 min more",
+        )
         for width in (360, 411):
-            self.browser.call("Emulation.setDeviceMetricsOverride",
-                              dict(width=width, height=900, deviceScaleFactor=1, mobile=False), self.session)
+            self.browser.call(
+                "Emulation.setDeviceMetricsOverride",
+                dict(width=width, height=900, deviceScaleFactor=1, mobile=False),
+                self.session,
+            )
             self.js("document.querySelectorAll('details').forEach(d=>d.open=true)")
             self.assertGreater(self.js("document.querySelectorAll('.slow-narrow .slow').length"), 0)
-            self.assertTrue(self.js("[...document.querySelectorAll('.slow-narrow .slow')].every(b=>{const r=b.getBoundingClientRect(),s=b.closest('summary').querySelector('.row').getBoundingClientRect();return r.height>0&&r.top>=s.bottom&&r.right<=document.documentElement.clientWidth})"))
-        self.js("document.querySelector('[data-add=\"open\"][data-v=\"as\"]').click()")
+            self.assertTrue(
+                self.js(
+                    "[...document.querySelectorAll('.slow-narrow .slow')].every(b=>{"
+                    "const r=b.getBoundingClientRect(),s=b.closest('summary')."
+                    "querySelector('.row').getBoundingClientRect();"
+                    "return r.height>0&&r.top>=s.bottom&&"
+                    "r.right<=document.documentElement.clientWidth})"
+                )
+            )
+        self.js('document.querySelector(\'[data-add="open"][data-v="as"]\').click()')
         self.assertIn("scope changes", self.js("document.querySelector('#sheetsum').textContent"))
         self.assertNotIn("as planned", self.js("document.querySelector('#sheetsum').textContent"))
-        self.js("document.querySelector('[data-g=\"cap\"][data-v=\"2\"]').click()")
-        self.assertIn("Combined estimate. Commit", self.js("document.querySelector('[data-sum=\"open\"]').value"))
+        self.js('document.querySelector(\'[data-g="cap"][data-v="2"]\').click()')
+        self.assertIn(
+            "Combined estimate. Commit",
+            self.js("document.querySelector('[data-sum=\"open\"]').value"),
+        )
