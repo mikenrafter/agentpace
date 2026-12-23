@@ -113,6 +113,8 @@ class PanelJavaScript(unittest.TestCase):
         )
         self.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
 
+        self.assertEqual(self.browser.errors, [], "panel script raised a browser exception")
+
     def js(self, expression):
         return self.browser.evaluate(expression, self.session)
 

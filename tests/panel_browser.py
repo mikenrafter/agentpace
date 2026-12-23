@@ -107,7 +107,7 @@ class Browser:
         )
 
     def close(self):
-        self.process.terminate()
+        self.call("Browser.close")
         self.process.wait(timeout=10)
         self.process.stdin.close()
         self.process.stdout.close()
