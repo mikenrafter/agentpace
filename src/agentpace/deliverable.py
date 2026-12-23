@@ -285,6 +285,8 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     from agentpace import plan_layout
 
     ceiling = task_limits.running_limit(config)
+    task_limit_seconds = task_limits.limit(config)
+    task_limit_label = task_limits.duration_label(task_limit_seconds)
     plan = plan_layout.normalize(plan)
     if config.get("clock", "locale") not in ("locale", "24h", "12h"):
         raise ValueError("clock must be locale, 24h or 12h")
@@ -470,16 +472,17 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         if s.get("reforecasted") or s.get("extrapolated")
     ]
     history_screened = sum(
-        r['actual_s'] > task_limits.limit(config) for r in rf.history_rows(history)
+        r['actual_s'] > task_limit_seconds for r in rf.history_rows(history)
     )
     if history_screened:
         warnings.append(
-            f"{history_screened} timing runs over {task_limits.limit(config)/3600:g} h screened from forecasts; observations retained"
+            f"{history_screened} timing runs over {task_limit_label} screened from forecasts; observations retained"
         )
     return dict(
         now=now,
         clock=config.get("clock", "locale"),
-        task_limit_s=task_limits.limit(config),
+        task_limit_s=task_limit_seconds,
+        task_limit_label=task_limit_label,
         running_tail_seconds=ceiling,
         warnings=warnings,
         reliable=not unbounded,

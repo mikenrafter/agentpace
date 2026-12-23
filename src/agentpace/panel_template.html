@@ -216,7 +216,7 @@ const fmt = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',.
 const fmtDay = new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit',...(DATA.clock==='24h'?{hourCycle:'h23'}:DATA.clock==='12h'?{hourCycle:'h12'}:{})});
 const today = new Date(NOW).toDateString();
 const clk = m => { const d = new Date(NOW + m*60000); return (d.toDateString()===today?fmt:fmtDay).format(d); };
-const dur = m => m==null?'—':m<1 ? '0 min' : m<60 ? `${Math.round(m)} min` : `${(m/60).toFixed(1)} h`;
+const dur = m => {if(m==null)return '—';m=Math.round(m);return m<1?'0 min':m<60?`${m} min`:`${(m/60).toFixed(1)} h`;};
 const signed = m => (m<0?'−':'+')+dur(Math.abs(m));
 
 /* Plan data. d = [commit cut, median, P80] durations in minutes. Within a midpoint, agent tasks share the agent cap,
@@ -318,7 +318,6 @@ const slowest = (sim,key) => { const p = sim.parts[key]; if(!p) return ''; const
 
 const cols = (m) => '<span class="tri">'+['g','y','r'].map((k,q)=>`<span class="c ${k}">${clk(m[q])}</span>`).join('')+'</span>';
 const absoluteClock = at => {const d=new Date(at*1000);return (d.toDateString()===today?fmt:fmtDay).format(d);};
-const limitLabel = s => s>=3600?`${s/3600} h`:`${s/60} min`;
 const closest = (a,d) => {const known=[0,1,2].filter(q=>d[q]!=null);return known.length?['g','y','r'][known.reduce((b,q)=>Math.abs(a-d[q])<Math.abs(a-d[b])?q:b)]: '';};
 const took = (a,d) => `<span class="tri"><span class="c lab took ${closest(a,d)}"><i>took</i>${dur(a)}</span><span class="c lab" style="color:var(--s-muted);font-weight:500;font-size:10.5px"><i>median</i>${dur(d[1])}</span></span>`;
 const wide = (m, base) => `<div class="wide">${[['g','Commit'],['y','Median'],['r','Slip P80']].map(([k,l],q)=>`<div class="e ${k}"><span>${l}</span><b>${clk(m[q])}</b><span>${Math.abs(m[q]-base[q])<1?'in '+dur(m[q]):signed(m[q]-base[q])+' vs plan'}</span></div>`).join('')}</div>`;
@@ -331,7 +330,7 @@ const wqFlat = w => w ? `<span class="wqflat ${w.done?'done':''}"><b>${wqLead(w)
 function taskRow(k, sim){
   const e = sim.out['task.'+k.id]; const run = k.st==='running';
   return `<details data-key="task:${escapeHTML(k.id)}" class="task ${run?'running':''} ${k.st==='done'?'done':''}"><summary class="row"><span><span class="tline1"><span class="chev">›</span>${run?'<span class="pulse"></span> ':''}<span class="tdesc">${escapeHTML(k.desc||k.id)}</span><span class="tid">${escapeHTML(k.id)}</span></span><span class="tline2">${whoChip(k)}${run?` <span class="el ${k.over?'over':''}">${dur(k.el)} of ~${dur(k.d[1])}</span>`:''}${k.wait?' <span class="slow"><b>⧗</b> waits for a slot</span>':''}</span></span>${k.st==='done'?(k.actual_known?took(k.act,k.d):''):cols(e.end)}</summary>
-  <div class="tbody">${run&&taskDur(ORDER.find(t=>t.id===k.id),2,S,false)>DATA.running_tail_seconds/60?'<p class="note">Planning bound reached; split or re-forecast this running task.</p>':''}${k.crit?'<span class="badge crit">critical path</span>':''}${k.d[2]>DATA.task_limit_s/60?`<span class="badge long">over ${limitLabel(DATA.task_limit_s)} at P80</span>`:''}
+  <div class="tbody">${run&&taskDur(ORDER.find(t=>t.id===k.id),2,S,false)>DATA.running_tail_seconds/60?'<p class="note">Planning bound reached; split or re-forecast this running task.</p>':''}${k.crit?'<span class="badge crit">critical path</span>':''}${k.d[2]>DATA.task_limit_s/60?`<span class="badge long">over ${escapeHTML(DATA.task_limit_label)} at P80</span>`:''}
    <dl class="grid"><dt>Status</dt><dd>${escapeHTML(k.st==='done'?'complete':k.st)}</dd>
    ${k.st==='done'?(k.actual_times?`<dt>Runs</dt><dd>${absoluteClock(k.actual_times[0])} → ${absoluteClock(k.actual_times[1])} (recorded)</dd>`:''):`<dt>Runs</dt><dd>${clk(e.start[1])} → ${clk(e.end[1])} (median)</dd><dt>Commit cut</dt><dd>${dur(e.end[0]-e.start[0])} at ${escapeHTML(S.g.policy==='plan'?k.policy_label:GLOBAL.find(c=>c.k==='policy').opts.find(o=>o[0]===S.g.policy)[1])}</dd>`}
    ${(k.st!=='done'||k.d[1]!=null)?`<dt>${run?'Median remaining':'Median'}</dt><dd>${dur(k.st==='done'?k.d[1]:e.end[1]-e.start[1])}</dd>`:''}

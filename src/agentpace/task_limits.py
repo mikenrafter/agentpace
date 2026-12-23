@@ -42,6 +42,21 @@ def running_limit(config: Mapping[str, Any]) -> float:
     return float(value)
 
 
+def duration_label(seconds):
+    """Render a policy duration without fractional-hour implementation detail."""
+    seconds = max(1, round(seconds))
+    if seconds < 120:
+        return f"{seconds} s"
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return " ".join(
+        f"{value} {unit}"
+        for value, unit in ((days, "d"), (hours, "h"), (minutes, "min"), (seconds, "s"))
+        if value
+    )
+
+
 def admit(task: Mapping[str, Any], config: Mapping[str, Any]) -> None:
     """Refuse oversized explicit estimates; measured actuals never pass through here."""
     threshold = limit(config)

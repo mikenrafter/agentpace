@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 
 from agentpace import deliverable, local_runs, plan_layout
+from agentpace.task_limits import duration_label
 
 GLOBAL = [
     dict(
@@ -58,21 +59,6 @@ GLOBAL = [
 ]
 
 
-def duration_label(seconds):
-    """Render a policy duration without fractional-hour implementation detail."""
-    seconds = max(1, round(seconds))
-    if seconds < 120:
-        return f"{seconds} s"
-    days, rest = divmod(seconds, 86400)
-    hours, rest = divmod(rest, 3600)
-    minutes, seconds = divmod(rest, 60)
-    return " ".join(
-        f"{value} {unit}"
-        for value, unit in ((days, "d"), (hours, "h"), (minutes, "min"), (seconds, "s"))
-        if value
-    )
-
-
 def project(tasks, summaries, state, cap):
     """Run scenario durations through the scheduler; caps bound distributions, not clocks."""
     runs = []
@@ -92,6 +78,7 @@ def project(tasks, summaries, state, cap):
             if task.get("status") == "running":
                 seconds = min(
                     seconds,
+                    # Scenario override is a test seam; production uses the configured summary.
                     state.get(
                         "running_tail_seconds",
                         summary.get("tail_ceiling") or 7200,
@@ -134,6 +121,12 @@ def build(result, plan):
                 + "; showing saved prose where available"
             )
     ceiling = result.get("running_tail_seconds", result.get("task_limit_s", 7200))
+    task_limit_label = result.get("task_limit_label") or duration_label(
+        result.get("task_limit_s", 7200)
+    )
+    running_tail_label = (
+        task_limit_label if ceiling == result.get("task_limit_s", 7200) else duration_label(ceiling)
+    )
     ds = []
     for d in p["deliverables"]:
         tracks = []
@@ -283,8 +276,9 @@ def build(result, plan):
         now=result.get("now", 0),
         clock=result.get("clock", "locale"),
         task_limit_s=result.get("task_limit_s", 7200),
+        task_limit_label=task_limit_label,
         running_tail_seconds=ceiling,
-        tail_statement=f"Running tasks are planned to at most {duration_label(ceiling)} more",
+        tail_statement=f"Running tasks are planned to at most {running_tail_label} more",
         deliverables=ds,
         workq=texts,
         controls=controls,

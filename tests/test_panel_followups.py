@@ -45,18 +45,33 @@ class PanelFollowups(unittest.TestCase):
         # why: long planning limits should remain readable at and beyond a day.
         # catches: rendering every day as 24 h or dropping sub-day remainders.
         for seconds, label in (
-            (86399, "23 h 59 min 59 s"), (86400, "1 d"),
-            (1209600, "14 d"), (90061, "1 d 1 h 1 min 1 s"),
+            (86399, "23 h 59 min 59 s"),
+            (86400, "1 d"),
+            (1209600, "14 d"),
+            (90061, "1 d 1 h 1 min 1 s"),
             (5000, "1 h 23 min 20 s"),
         ):
             plan = dict(tasks=[dict(id="next", type="wait", seconds=seconds + 60, basis="test")])
-            row = local_runs.make_row(start=-seconds-2, end=-1, model="sol",
-                                      kind="implementation", project=".", session="long")
-            result = deliverable.simulate(plan, [row], {"max_task_seconds": seconds}, now=0, draws=100)
+            row = local_runs.make_row(
+                start=-seconds - 2,
+                end=-1,
+                model="sol",
+                kind="implementation",
+                project=".",
+                session="long",
+            )
+            result = deliverable.simulate(
+                plan, [row], {"max_task_seconds": seconds}, now=0, draws=100
+            )
             with patch.object(local_runs, "workq_text", return_value={}):
                 model = panel_model.build(result, plan)
-            self.assertEqual(model["tail_statement"], f"Running tasks are planned to at most {label} more")
-            self.assertIn(f"1 timing runs over {label} screened from forecasts; observations retained", result["warnings"])
+            self.assertEqual(
+                model["tail_statement"], f"Running tasks are planned to at most {label} more"
+            )
+            self.assertIn(
+                f"1 timing runs over {label} screened from forecasts; observations retained",
+                result["warnings"],
+            )
             self.assertEqual(model["task_limit_label"], label)
 
     def test_scenario_override_uses_the_documented_limit_spelling(self):
