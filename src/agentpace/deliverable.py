@@ -284,6 +284,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     from agentpace import task_limits
     from agentpace import plan_layout
 
+    ceiling = task_limits.running_limit(config)
     plan = plan_layout.normalize(plan)
     if config.get("clock", "locale") not in ("locale", "24h", "12h"):
         raise ValueError("clock must be locale, 24h or 12h")
@@ -383,7 +384,6 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         reforecasted = False
         forecast_pairs = list(pairs) if status == 'running' else None
         if status == 'running':
-            ceiling = float(config.get("running_tail_seconds", task_limits.limit(config)))
             conditioned = rf.bounded_remaining(pairs, elapsed, ceiling, require_spread=typ == "agent")
             pairs = conditioned["pairs"]
             support = conditioned["support"]
@@ -480,7 +480,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         now=now,
         clock=config.get("clock", "locale"),
         task_limit_s=task_limits.limit(config),
-        running_tail_seconds=float(config.get("running_tail_seconds", task_limits.limit(config))),
+        running_tail_seconds=ceiling,
         warnings=warnings,
         reliable=not unbounded,
         unbounded_tasks=unbounded,

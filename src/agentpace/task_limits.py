@@ -29,6 +29,19 @@ def limit(config: Mapping[str, Any]) -> float:
     return float(value)
 
 
+def running_limit(config: Mapping[str, Any]) -> float:
+    """Validate the remaining-time policy even when no task is running."""
+    value = config.get("running_tail_seconds", limit(config))
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ValueError("running_tail_seconds must be a finite positive number")
+    return float(value)
+
+
 def admit(task: Mapping[str, Any], config: Mapping[str, Any]) -> None:
     """Refuse oversized explicit estimates; measured actuals never pass through here."""
     threshold = limit(config)
