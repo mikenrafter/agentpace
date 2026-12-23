@@ -66,11 +66,14 @@ GLOBAL = [
 ]
 
 
-def workq_text(cwd):
+def workq_text(cwd, session=None):
     """Read saved text at export time; unavailable workq leaves numbered references."""
     try:
+        command = [shutil.which("workq") or "/nonexistent/workq"]
+        if session:
+            command.extend(["-s", session])
         reply = subprocess.run(  # noqa: S603 — fixed workq read command; no shell
-            [shutil.which("workq") or "/nonexistent/workq", "board", "--json"],
+            [*command, "board", "--json"],
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -82,7 +85,10 @@ def workq_text(cwd):
         if isinstance(rows, dict):
             rows = rows.get("items", [])
         return {
-            int(r.get("n", r.get("number", r.get("id")))): r.get("text", r.get("title", ""))
+            int(r.get("n", r.get("number", r.get("id")))): (
+                (r.get("emoji", "") + " ") if r.get("emoji") else ""
+            )
+            + r.get("text", r.get("title", ""))
             for r in rows
         }
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
@@ -122,7 +128,7 @@ def build(result, plan):
     p = plan_layout.normalize(plan)
     tasks = deliverable.ordered(p["tasks"])
     summaries = {s["id"]: s for s in result["tasks"]}
-    texts = workq_text(p.get("cwd", "."))
+    texts = workq_text(p.get("cwd", "."), p.get("workq_session"))
     ds = []
     for d in p["deliverables"]:
         tracks = []

@@ -185,3 +185,25 @@ class PanelTracks(unittest.TestCase):
         result = deliverable.simulate(self.plan(), [], {"clock": "24h"}, now=100, draws=100)
         panel = t3_panels._panel(self.plan(), result, 100, Path("/tmp/export.html"))
         self.assertRegex(panel["short"], r"~\d{2}:\d{2}$")
+
+    def test_render_reads_full_workq_text_and_saved_emoji_from_cli(self):
+        # why: the hook snapshot truncates text and omits later items; the panel needs the board.
+        # catches: calling list --json, reading only six items, or dropping the saved emoji.
+        import os
+        import sys
+        from unittest.mock import patch
+
+        from agentpace import panel_model
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            executable = root / "workq"
+            executable.write_text(
+                "#!" + sys.executable + "\nimport json,sys\n"
+                'assert sys.argv[1:]==["board","--json"]\n'
+                'print(json.dumps({"items":[{"n":118,"text":"saved full work item",'
+                ' "emoji":"🧰"}]}))\n'
+            )
+            executable.chmod(0o755)
+            with patch.dict(os.environ, PATH=folder + os.pathsep + os.environ.get("PATH", "")):
+                self.assertEqual(panel_model.workq_text(root), {118: "🧰 saved full work item"})

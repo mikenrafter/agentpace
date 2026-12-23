@@ -117,7 +117,7 @@ textarea{width:100%;min-height:62px;font:inherit;font-size:13px;color:var(--s-te
 .switch button{font:inherit;font-size:13px;border:1px solid var(--s-border);background:transparent;color:var(--s-text);border-radius:8px;padding:6px 12px;cursor:pointer}
 .switch button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 /* bottom sheet: fixed overlay, so opening or changing it never shifts the page (CLS 0) */
-body{padding-bottom:calc(84px + min(70vh,560px))}
+body{padding-bottom:84px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;max-width:780px;margin:0 auto;background:var(--s-card);border:1px solid var(--s-border);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);transform:translateY(calc(100% - 64px));transition:transform .22s ease;will-change:transform;touch-action:none}
 .sheet.open{transform:translateY(0)}
 .sheet.dragging{transition:none}
