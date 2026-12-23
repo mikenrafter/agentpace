@@ -14,15 +14,17 @@ from agentpace import exclusions, task_limits
 from agentpace import local_runs as lr
 
 
+def history_rows(rows, ceiling=None):
+    """Completed, finite positive observations; running rows have no actual duration."""
+    return [r for r in rows if r.get('censor_reason', 'none') == 'none'
+            and isinstance(r.get('actual_s'), (int, float))
+            and math.isfinite(r['actual_s']) and r['actual_s'] > 0
+            and (ceiling is None or r['actual_s'] <= ceiling)]
+
+
 def context(query, history):
-    return _context(
-        query,
-        [
-            r
-            for r in exclusions.usable(history)
-            if r["actual_s"] <= task_limits.DEFAULT_MAX_TASK_SECONDS
-        ],
-    )
+    return _context(query, history_rows(exclusions.usable(history),
+                    query.get('max_task_seconds', task_limits.DEFAULT_MAX_TASK_SECONDS)))
 
 
 def _context(query, usable):
@@ -83,9 +85,7 @@ def weighted_quantiles(pairs,qs):
 
 
 def distribution(train,query,mode='reference',drop=()):
-    train = [
-        r for r in train if float(r.get("actual_s", 0)) <= task_limits.DEFAULT_MAX_TASK_SECONDS
-    ]
+    train = history_rows(train, query.get('max_task_seconds', task_limits.DEFAULT_MAX_TASK_SECONDS))
     if mode=='quantile':
         from agentpace import quantiles as qt
         model=query.get('_quantile_model') or qt.load_runtime()

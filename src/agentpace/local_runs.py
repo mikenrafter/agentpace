@@ -590,6 +590,8 @@ def workq_text(cwd, session=None):
             env=env,
         )
         if reply.returncode:
+            if "no work recorded for this session" in reply.stderr:
+                return {}
             return None
         rows = json.loads(reply.stdout)
         if isinstance(rows, dict):

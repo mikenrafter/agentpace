@@ -360,6 +360,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
             brief = Path(task['brief']).read_text() if task.get('brief') else ''
             base = lr.git(cwd,'rev-parse','HEAD').strip() or None
             query = lr.make_row(start=now,end=now+1,model=task['model'],kind=task['kind'],brief=brief,project=cwd,cwd=cwd,base=base,session=plan.get('id','unrecorded-plan'),expect_s=task.get('forecast_s'))
+            query['max_task_seconds'] = task_limits.limit(config)
             query['features']['human_minutes'] = task.get('human_minutes',0)
             query['features']['verifiable'] = int(task.get('verifiable',False))
             query['effort'] = task.get('effort','unknown')
@@ -380,6 +381,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         }
         tail_capped = False
         reforecasted = False
+        forecast_pairs = list(pairs) if status == 'running' else None
         if status == 'running':
             ceiling = float(config.get("running_tail_seconds", task_limits.limit(config)))
             conditioned = rf.bounded_remaining(pairs, elapsed, ceiling)
@@ -408,6 +410,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
                 p50=rf.weighted_quantile(pairs, 0.5),
                 p80=rf.weighted_quantile(pairs, 0.8),
                 original_quantiles=original_quantiles,
+                forecast_pairs=forecast_pairs,
                 policy_cuts=policy_cuts,
                 tail_capped=tail_capped,
                 reforecasted=reforecasted,
@@ -462,18 +465,19 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     warnings += [
         f"task {s['id']}: remaining support re-forecast using bounded tail"
         for s in summaries
-        if s.get("reforecasted")
+        if s.get("reforecasted") or s.get("extrapolated")
     ]
     history_screened = sum(
-        float(r.get("actual_s", 0)) > task_limits.DEFAULT_MAX_TASK_SECONDS for r in history
+        r['actual_s'] > task_limits.limit(config) for r in rf.history_rows(history)
     )
     if history_screened:
         warnings.append(
-            f"{history_screened} timing runs over 2 h screened from forecasts; observations retained"
+            f"{history_screened} timing runs over {task_limits.limit(config)/3600:g} h screened from forecasts; observations retained"
         )
     return dict(
         now=now,
         clock=config.get("clock", "locale"),
+        task_limit_s=task_limits.limit(config),
         warnings=warnings,
         reliable=not unbounded,
         unbounded_tasks=unbounded,
@@ -507,7 +511,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
 def forecast_eta(args, *, sync_ledger=True, plan=None):
     """Calculate the default or overridden ETA without issuing a forecast."""
     plan_path = Path(args.plan).resolve()
-    plan = json.loads(plan_path.read_text()) if plan is None else plan
+    plan = ps.load(plan_path) if plan is None else plan
     plan.setdefault('cwd', str(plan_path.parent))
     if not Path(plan['cwd']).is_absolute():
         plan['cwd'] = str((plan_path.parent / plan['cwd']).resolve())
@@ -537,9 +541,8 @@ def forecast_eta(args, *, sync_ledger=True, plan=None):
         artifact=qt.load_runtime()
         from agentpace import task_limits
 
-        rows = [
-            r for r in rows if float(r.get("actual_s", 0)) <= task_limits.DEFAULT_MAX_TASK_SECONDS
-        ]
+        from agentpace import run_forecast
+        rows = run_forecast.history_rows(rows, task_limits.limit(config))
         config['quantile_model']=dict(reference=rows,drop=[]) if 'reference' in artifact else qt.fit(rows,**artifact['settings'])
     timings = list(lr.json_lines(args.timings)) if Path(args.timings).exists() else []
     from agentpace import machine_timings as mt

@@ -17,7 +17,10 @@ from agentpace import local_runs as lr
 
 
 def load(path):
-    return json.loads(Path(path).read_text())
+    try:
+        return json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        raise ValueError(f"plan file {path} not found; run agentpace plan init {path} first") from None
 
 
 def save(path,plan):

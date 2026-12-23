@@ -142,6 +142,8 @@ def set_entry(path, section, entry, now, config=None, workq_session=None):
     """Upsert one hierarchy entry atomically; invalid edits leave the plan untouched."""
     from agentpace import plan_state
 
+    if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not entry["id"].strip():
+        raise ValueError('entry needs id; use --entry-json with a nonempty "id" field')
     with plan_state.transaction(path) as plan:
         rows = plan.setdefault(section, [])
         previous = next((r for r in rows if r["id"] == entry["id"]), None)
