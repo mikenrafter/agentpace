@@ -568,3 +568,32 @@ def merge_ledger(rows, ledger):
     """Preserve simultaneous pair items; dedupe ledger entries by writer identity."""
     known={r['id'] for r in rows if r.get('source')=='vigil-ledger' and 'id' in r}
     return list(rows)+[r for r in ledger if r['id'] not in known]
+
+
+def workq_text(cwd, session=None):
+    """Read saved text at export time; unavailable workq leaves numbered references."""
+    import shutil
+
+    try:
+        command = [shutil.which("workq") or "/nonexistent/workq"]
+        if session:
+            command.extend(["-s", session])
+        reply = subprocess.run(  # noqa: S603 — fixed workq read command; no shell
+            [*command, "board", "--json"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        rows = json.loads(reply.stdout)
+        if isinstance(rows, dict):
+            rows = rows.get("items", [])
+        return {
+            int(r.get("n", r.get("number", r.get("id")))): (
+                (r.get("emoji", "") + " ") if r.get("emoji") else ""
+            )
+            + r.get("text", r.get("title", ""))
+            for r in rows
+        }
+    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
+        return {}

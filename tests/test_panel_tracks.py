@@ -193,8 +193,6 @@ class PanelTracks(unittest.TestCase):
         import sys
         from unittest.mock import patch
 
-        from agentpace import panel_model
-
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             executable = root / "workq"
@@ -206,4 +204,4 @@ class PanelTracks(unittest.TestCase):
             )
             executable.chmod(0o755)
             with patch.dict(os.environ, PATH=folder + os.pathsep + os.environ.get("PATH", "")):
-                self.assertEqual(panel_model.workq_text(root), {118: "🧰 saved full work item"})
+                self.assertEqual(local_runs.workq_text(root), {118: "🧰 saved full work item"})

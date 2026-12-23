@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-
 from agentpace import deliverable, local_runs, plan_layout
 
 GLOBAL = [
@@ -66,35 +63,6 @@ GLOBAL = [
 ]
 
 
-def workq_text(cwd, session=None):
-    """Read saved text at export time; unavailable workq leaves numbered references."""
-    try:
-        command = [shutil.which("workq") or "/nonexistent/workq"]
-        if session:
-            command.extend(["-s", session])
-        reply = subprocess.run(  # noqa: S603 — fixed workq read command; no shell
-            [*command, "board", "--json"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=2,
-        )
-        import json
-
-        rows = json.loads(reply.stdout)
-        if isinstance(rows, dict):
-            rows = rows.get("items", [])
-        return {
-            int(r.get("n", r.get("number", r.get("id")))): (
-                (r.get("emoji", "") + " ") if r.get("emoji") else ""
-            )
-            + r.get("text", r.get("title", ""))
-            for r in rows
-        }
-    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-        return {}
-
-
 def project(tasks, summaries, state, cap):
     """Run all three duration vectors through deliverable.timeline, in seconds."""
     runs = []
@@ -128,7 +96,7 @@ def build(result, plan):
     p = plan_layout.normalize(plan)
     tasks = deliverable.ordered(p["tasks"])
     summaries = {s["id"]: s for s in result["tasks"]}
-    texts = workq_text(p.get("cwd", "."), p.get("workq_session"))
+    texts = local_runs.workq_text(p.get("cwd", "."), p.get("workq_session"))
     ds = []
     for d in p["deliverables"]:
         tracks = []
