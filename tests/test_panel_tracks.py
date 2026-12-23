@@ -205,3 +205,12 @@ class PanelTracks(unittest.TestCase):
             executable.chmod(0o755)
             with patch.dict(os.environ, PATH=folder + os.pathsep + os.environ.get("PATH", "")):
                 self.assertEqual(local_runs.workq_text(root), {118: "🧰 saved full work item"})
+
+    def test_running_tasks_finish_without_queueing_behind_each_other(self):
+        # why: running work already occupies capacity, even after the configured cap drops.
+        # catches: treating an already-running task as queued behind another running task.
+        tasks = [dict(id="a", status="running"), dict(id="b", status="running"), dict(id="next")]
+        one = deliverable.timeline(tasks, {"a": 20, "b": 50, "next": 10}, agent_cap=1)
+        two = deliverable.timeline(tasks, {"a": 20, "b": 50, "next": 10}, agent_cap=2)
+        self.assertEqual([one["tasks"][k]["start_s"] for k in ("a", "b", "next")], [0, 0, 50])
+        self.assertEqual([two["tasks"][k]["start_s"] for k in ("a", "b", "next")], [0, 0, 20])

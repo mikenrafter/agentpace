@@ -91,9 +91,19 @@ def timeline(tasks, durations, agent_cap=1, *, presorted=False):
     P50 and P80 and every start, end and critical path on the eta page come from this one pass.
     """
     spans = {}
-    slots = [(0.0, None)] * agent_cap
+    running = [t for t in tasks if t.get("status") == "running" and durations[t["id"]] > 0]
+    occupied = [(durations[t["id"]], t["id"]) for t in running if t.get("type", "agent") == "agent"]
+    # Already-running work cannot queue. Keep the last cap releases when it exceeds the new cap.
+    slots = sorted(occupied, key=lambda slot: slot[0])[-agent_cap:]
+    slots += [(0.0, None)] * max(0, agent_cap - len(slots))
+    for task in running:
+        spans[task["id"]] = dict(
+            start_s=0.0, end_s=durations[task["id"]], wait_s=0.0, bound_by=None
+        )
     # `presorted`: the caller passes `ordered(tasks)` itself, which re-orders to the same list.
     for task in (tasks if presorted else ordered(tasks)):
+        if task["id"] in spans:
+            continue
         dependencies = task.get('depends_on', [])
         ready = max((spans[d]['end_s'] for d in dependencies), default=0)
         start, bound = ready, max(dependencies, key=lambda d: spans[d]['end_s'], default=None)

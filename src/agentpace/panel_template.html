@@ -208,6 +208,7 @@ details.task.done .tdesc{text-decoration:line-through;text-decoration-color:colo
 const DATA=JSON.parse(document.getElementById('panel-data').textContent);
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NOW = DATA.now*1000;
+if(!DATA.clock||DATA.clock==='locale'){if(['h11','h12'].includes(new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions().hourCycle))document.documentElement.style.setProperty('--col','8.5em');}else if(DATA.clock==='12h'){document.documentElement.style.setProperty('--col','8.5em');}
 const fmt = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',...(DATA.clock==='24h'?{hourCycle:'h23'}:DATA.clock==='12h'?{hourCycle:'h12'}:{})});
 const fmtDay = new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit',...(DATA.clock==='24h'?{hourCycle:'h23'}:DATA.clock==='12h'?{hourCycle:'h12'}:{})});
 const today = new Date(NOW).toDateString();
@@ -264,8 +265,12 @@ function simulate(st){
  const noScope=scopeChanges.length===0;
  const single=changed.length===1&&noScope?DATA.single_options[changed[0].k+':'+st.g[changed[0].k]]:changed.length===0&&noScope?DATA.baseline:changed.length===0&&scopeChanges.length===1?DATA.scope_options[scopeChanges[0]]:null;
  for(let q=0;q<3;q++){
-  const slots=Array(cap).fill(0);
+  const running=ORDER.filter(k=>k.st==='running'&&taskDur(k,q,st)>0);
+  const slots=running.filter(k=>k.kind==='agent').map(k=>taskDur(k,q,st)).sort((a,b)=>a-b).slice(-cap);
+  while(slots.length<cap)slots.push(0);
+  for(const k of running){spans[k.id]??={start:[],end:[],wait:[]};spans[k.id].start[q]=0;spans[k.id].end[q]=taskDur(k,q,st);spans[k.id].wait[q]=0;}
   for(const k of ORDER){
+   if(running.some(r=>r.id===k.id))continue;
    const ready=Math.max(0,...k.deps.map(id=>spans[id].end[q]));
    let start=ready, v=taskDur(k,q,st);
    if(k.kind==='agent'&&v>0){const slot=slots.indexOf(Math.min(...slots));start=Math.max(ready,slots[slot]);slots[slot]=start+v;}

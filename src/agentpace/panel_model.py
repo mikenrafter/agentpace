@@ -130,7 +130,8 @@ def build(result, plan):
                             after=", ".join(task.get("depends_on", [])) or "—",
                             deps=task.get("depends_on", []),
                             policy={k: v / 60 for k, v in s.get("policy_cuts", {}).items()},
-                            wait=span.get("start_with_extra_agent_s", span.get("start_s", 0))
+                            wait=span.get("wait_s", 0) > 0
+                            and span.get("start_with_extra_agent_s", span.get("start_s", 0))
                             < span.get("start_s", 0),
                             crit=task["id"] in result.get("schedule", {}).get("critical_path", []),
                             note=task.get("note")
