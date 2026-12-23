@@ -72,7 +72,9 @@ def tail_values(summary, ceiling):
         pairs = [
             (summary[key] + summary.get("elapsed_s", 0), 1) for key in ("commit", "p50", "p80")
         ]
-    result = run_forecast.bounded_remaining(pairs, summary.get("elapsed_s", 0), ceiling)
+    result = run_forecast.bounded_remaining(
+        pairs, summary.get("elapsed_s", 0), ceiling, require_spread=summary.get("type") == "agent"
+    )
     return dict(
         commit=run_forecast.weighted_quantile(result["pairs"], summary.get("quantile", 0.4)),
         p50=result["p50"],

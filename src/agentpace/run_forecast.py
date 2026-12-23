@@ -157,11 +157,11 @@ def remaining(samples,elapsed):
     return dict(forecast(tail),support=0,extrapolated=True,pairs=tail)
 
 
-def bounded_remaining(samples, elapsed, ceiling):
+def bounded_remaining(samples, elapsed, ceiling, *, require_spread=False):
     """Condition on elapsed time without turning a cap or tied support into certainty.
 
     Truncate supported remaining observations at the ceiling. If none remain, or
-    an overrun leaves a point-mass tail, use an explicitly extrapolated exponential
+    an overrun or learned agent forecast has a point-mass tail, use an extrapolated exponential
     truncated to that ceiling. The scale is the original median, at most the cap.
     """
     if not math.isfinite(ceiling) or ceiling <= 0:
@@ -173,7 +173,7 @@ def bounded_remaining(samples, elapsed, ceiling):
     capped = any(v > ceiling for v, _ in result["pairs"])
     supported = [(v, w) for v, w in result["pairs"] if v <= ceiling]
     checked = supported or result["pairs"]
-    collapsed = (elapsed >= center or capped) and (
+    collapsed = (require_spread or elapsed >= center or capped) and (
         weighted_quantile(checked, 0.5) == weighted_quantile(checked, 0.8)
     )
     reforecasted = not supported or collapsed

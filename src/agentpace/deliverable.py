@@ -384,7 +384,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         forecast_pairs = list(pairs) if status == 'running' else None
         if status == 'running':
             ceiling = float(config.get("running_tail_seconds", task_limits.limit(config)))
-            conditioned = rf.bounded_remaining(pairs, elapsed, ceiling)
+            conditioned = rf.bounded_remaining(pairs, elapsed, ceiling, require_spread=typ == "agent")
             pairs = conditioned["pairs"]
             support = conditioned["support"]
             extrapolated = conditioned["extrapolated"]

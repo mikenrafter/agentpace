@@ -99,6 +99,18 @@ class PanelReview(unittest.TestCase):
             self.assertLess(end[1], end[2])
             self.assertLessEqual(end[2], ceiling / 60)
 
+        # Learned single-point support is not a guaranteed finish even before its median.
+        agent = dict(
+            id="learned", model="sol", kind="implementation", status="running", started_at=0
+        )
+        row = local_runs.make_row(
+            start=-1000, end=-400, model="sol", kind="implementation", project=".", session="single"
+        )
+        learned = deliverable.simulate(
+            dict(tasks=[agent]), [row], {"forecast_method": "reference"}, now=100, draws=100
+        )["tasks"][0]
+        self.assertLess(learned["p50"], learned["p80"])
+
     def test_scope_factors_and_policy_cut_both_reach_the_scheduler(self):
         # why: control deltas must reschedule task inputs, not just relabel clocks.
         # catches: ignoring scope factors or ignoring the chosen policy cut.
