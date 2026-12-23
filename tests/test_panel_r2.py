@@ -13,9 +13,9 @@ from agentpace import deliverable, local_runs, panel_html, panel_model
 
 
 class PanelRoundTwo(unittest.TestCase):
-    def test_configured_tail_matches_eta_and_each_row_uses_its_own_cap(self):
+    def test_configured_tail_matches_eta_and_rows_preserve_remaining_values(self):
         # why: the default panel cannot silently replace a configured forecast with a 2 h one.
-        # catches: hardcoded 7200 defaults or per-row tails computed with the wrong cap.
+        # catches: hardcoded limits or recomputing the row forecast at a different ceiling.
         for config, ceiling in (
             ({"running_tail_seconds": 3600}, 3600),
             ({"max_task_seconds": 14400}, 14400),
@@ -39,12 +39,9 @@ class PanelRoundTwo(unittest.TestCase):
             self.assertAlmostEqual(model["baseline"]["run"]["end"][1] * 60, summary["p50"])
             self.assertAlmostEqual(model["baseline"]["run"]["end"][2] * 60, summary["p80"])
             task = model["deliverables"][0]["tracks"][0]["ms"][0]["tasks"][0]
-            self.assertEqual(set(task["tails"]), {str(ceiling)})
-            self.assertAlmostEqual(task["tails"][str(ceiling)]["p80"], summary["p80"])
-            control = next(c for c in model["controls"] if c["k"] == "tail")
-            self.assertEqual(len(control["opts"]), 1)
-            self.assertEqual(control["opts"][0][2], ceiling)
-            self.assertNotIn("re-forecast", control["opts"][0][1])
+            self.assertAlmostEqual(task["rd"][2] * 60, summary["p80"])
+            self.assertEqual(model["running_tail_seconds"], ceiling)
+            self.assertFalse(any(c["k"] == "tail" for c in model["controls"]))
 
     def test_scope_factor_is_applied_before_the_running_bound(self):
         # why: adding scope must not push a still-capped running task past its stated limit.
@@ -177,8 +174,7 @@ class PanelRoundTwo(unittest.TestCase):
         with patch.object(local_runs, "workq_text", return_value={}):
             model = panel_model.build(result, plan)
             html = panel_html.render(result, plan)
-        tail = next(c for c in model["controls"] if c["k"] == "tail")
-        self.assertEqual(len(tail["opts"]), 1)
+        self.assertFalse(any(c["k"] == "tail" for c in model["controls"]))
         parser = Warnings()
         parser.feed(html)
         self.assertEqual(len(parser.boxes), 1)

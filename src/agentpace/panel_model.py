@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 
-from agentpace import deliverable, local_runs, plan_layout, run_forecast
+from agentpace import deliverable, local_runs, plan_layout
 
 GLOBAL = [
     dict(
@@ -55,33 +55,20 @@ GLOBAL = [
         ],
         def_="plan",
     ),
-    dict(
-        k="tail",
-        label="Running-task tails",
-        act="yes",
-        opts=[["cap", "capped at 2 h", 7200]],
-        def_="cap",
-    ),
 ]
 
 
-def tail_values(summary, ceiling):
-    """Preserve the ETA distribution and apply a planning ceiling without refitting."""
-    pairs = summary.get("remaining_pairs")
-    if pairs:
-        bounded = [(min(v, ceiling), w) for v, w in pairs]
-        return dict(
-            commit=run_forecast.weighted_quantile(bounded, summary.get("quantile", 0.4)),
-            p50=run_forecast.weighted_quantile(bounded, 0.5),
-            p80=run_forecast.weighted_quantile(bounded, 0.8),
-            policy_cuts={
-                key: run_forecast.weighted_quantile(bounded, q)
-                for key, q in (("aggr", 0.3), ("bal", 0.4), ("safe", 0.5))
-            },
-        )
-    return dict(
-        **{k: min(summary[k], ceiling) for k in ("commit", "p50", "p80")},
-        policy_cuts={k: min(v, ceiling) for k, v in summary["policy_cuts"].items()},
+def duration_label(seconds):
+    """Render a policy duration without fractional-hour implementation detail."""
+    seconds = max(1, round(seconds))
+    if seconds < 120:
+        return f"{seconds} s"
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return " ".join(
+        f"{value} {unit}"
+        for value, unit in ((hours, "h"), (minutes, "min"), (seconds, "s"))
+        if value
     )
 
 
@@ -181,9 +168,6 @@ def build(result, plan):
                             ]
                             if all(task.get(k) is not None for k in ("started_at", "ended_at"))
                             else None,
-                            tails={f"{ceiling:g}": tail_values(s, ceiling)}
-                            if s["status"] == "running"
-                            else {},
                             after=", ".join(task.get("depends_on", [])) or "—",
                             deps=task.get("depends_on", []),
                             policy={k: v / 60 for k, v in s.get("policy_cuts", {}).items()},
@@ -268,7 +252,6 @@ def build(result, plan):
             )
         )
     controls = [dict(copy.deepcopy(c), **{"def": c["def_"]}) for c in GLOBAL]
-    controls[-1]["opts"] = [["cap", f"capped at {ceiling / 3600:g} h", ceiling]]
     cap = result.get("agent_cap", 1)
     controls[0]["def"] = str(cap)
     if not any(o[0] == str(cap) for o in controls[0]["opts"]):
@@ -300,6 +283,7 @@ def build(result, plan):
         clock=result.get("clock", "locale"),
         task_limit_s=result.get("task_limit_s", 7200),
         running_tail_seconds=ceiling,
+        tail_statement=f"Running tasks are planned to at most {duration_label(ceiling)} more",
         deliverables=ds,
         workq=texts,
         controls=controls,

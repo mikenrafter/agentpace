@@ -58,7 +58,7 @@ and ask the agent to read it there. The panel never claims to have sent a reply.
 Notes can be retained in browser storage in standalone exports; hosted opaque
 origins cannot persist them. Reopening a refreshed hosted panel discards edits.
 
-The running-tail card shows the configured `running_tail_seconds`, falling back to
+The planning-limit line shows the configured `running_tail_seconds`, falling back to
 `max_task_seconds` (two hours by default). It preserves the ETA's conditioned
 samples. Scenario factors apply before the final planning bound; reaching that
 bound shows a request to split or re-forecast, rather than fitting a faster tail.
