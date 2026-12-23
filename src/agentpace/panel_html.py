@@ -22,8 +22,12 @@ def render(result, plan):
     """Embed scheduler projections as inert JSON; never interpolate plan text as HTML."""
     model = panel_model.build(result, plan)
     template = Path(__file__).with_name("panel_template.html").read_text()
-    warnings = "".join(
-        '<div class="warnbox">' + html.escape(w) + "</div>" for w in model.get("warnings", [])
+    warnings = (
+        '<div class="warnbox" role="alert"><ul>'
+        + "".join("<li>" + html.escape(w) + "</li>" for w in model["warnings"])
+        + "</ul></div>"
+        if model.get("warnings")
+        else ""
     )
     template = template.replace(
         '<section class="runnow"', warnings + '<section data-role="summary" class="runnow"'
