@@ -216,7 +216,7 @@ const fmt = new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',.
 const fmtDay = new Intl.DateTimeFormat(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit',...(DATA.clock==='24h'?{hourCycle:'h23'}:DATA.clock==='12h'?{hourCycle:'h12'}:{})});
 const today = new Date(NOW).toDateString();
 const clk = m => { const d = new Date(NOW + m*60000); return (d.toDateString()===today?fmt:fmtDay).format(d); };
-const dur = m => {if(m==null)return '—';m=Math.round(m);return m<1?'0 min':m<60?`${m} min`:`${(m/60).toFixed(1)} h`;};
+const dur = m => {if(m==null)return '—';const r=Math.round(m);return r<1?'0 min':r<60?`${r} min`:`${(m/60).toFixed(1)} h`;};
 const signed = m => (m<0?'−':'+')+dur(Math.abs(m));
 
 /* Plan data. d = [commit cut, median, P80] durations in minutes. Within a midpoint, agent tasks share the agent cap,

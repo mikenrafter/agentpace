@@ -406,8 +406,16 @@ class PanelJavaScript(unittest.TestCase):
                 config["running_tail_seconds"] = running_limit
                 tail_label = "1 h 23 min 20 s"
                 # This observation exceeds the tail, but not the task/history limit.
-                rows.append(local_runs.make_row(start=-5002, end=-1, model="sol",
-                                                kind="implementation", project=".", session="between"))
+                rows.append(
+                    local_runs.make_row(
+                        start=-5002,
+                        end=-1,
+                        model="sol",
+                        kind="implementation",
+                        project=".",
+                        session="between",
+                    )
+                )
             self.open_panel(plan, rows, config, 0)
             self.assertEqual(
                 self.js("document.querySelector('.tail-policy').textContent"),
@@ -437,5 +445,7 @@ class PanelJavaScript(unittest.TestCase):
         # why: rounding minutes first must not shift a forecast by a tenth of an hour.
         # catches: double rounding on either side of the hour-tenth boundaries.
         self.open_panel(*review_case())
-        self.assertEqual(self.js("[62.5,62.6,62.7,62.8,62.9,69.1,69.2,69.3,69.4].map(dur)"),
-                         ["1.0 h"] * 5 + ["1.2 h"] * 4)
+        self.assertEqual(
+            self.js("[62.5,62.6,62.7,62.8,62.9,69.1,69.2,69.3,69.4].map(dur)"),
+            ["1.0 h"] * 5 + ["1.2 h"] * 4,
+        )

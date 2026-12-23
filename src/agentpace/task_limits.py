@@ -66,7 +66,8 @@ def admit(task: Mapping[str, Any], config: Mapping[str, Any]) -> None:
     seconds = task.get("seconds")
     if seconds is not None and float(seconds) > threshold and reason is None:
         raise ValueError(
-            f"task {task['id']}: estimate {float(seconds):g}s exceeds task limit {threshold:g}s; "
+            f"task {task['id']}: estimate {duration_label(float(seconds))} "
+            f"exceeds task limit {duration_label(threshold)}; "
             "decompose it or recalibrate"
         )
 
@@ -91,6 +92,7 @@ def warnings(
 ) -> list[str]:
     """One warning per open task, combining long forecasts and elapsed time."""
     threshold = limit(config)
+    threshold_label = duration_label(threshold)
     forecasts = {summary["id"]: summary for summary in summaries}
     found = []
     for task in tasks:
@@ -102,13 +104,14 @@ def warnings(
             duration = max(float(task.get(key, 0) or 0) for key in ("seconds", "forecast_s"))
         observations = []
         if duration > threshold:
-            observations.append(f"forecast/cut {duration:g}s")
+            observations.append(f"forecast/cut {duration_label(duration)}")
         running = elapsed(task, now)
         if running > threshold:
-            observations.append(f"elapsed {running:g}s")
+            observations.append(f"elapsed {duration_label(running)}")
         if observations:
             message = (
-                f"task {task['id']}: {'; '.join(observations)} exceeds task limit {threshold:g}s; "
+                f"task {task['id']}: {'; '.join(observations)} "
+                f"exceeds task limit {threshold_label}; "
                 "decompose it or recalibrate"
             )
             if task.get("allow_long"):

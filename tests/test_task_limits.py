@@ -145,7 +145,8 @@ class TaskLimits(unittest.TestCase):
                 "task allowed-wait: forecast/cut 3 h exceeds task limit 2 h; "
                 "decompose it or recalibrate; "
                 "allowed: external review window",
-                "task overrun: elapsed 2 h 30 min exceeds task limit 2 h; decompose it or recalibrate",
+                "task overrun: elapsed 2 h 30 min exceeds task limit 2 h; "
+                "decompose it or recalibrate",
                 "task overrun: remaining support re-forecast using bounded tail",
             ],
         )
@@ -271,10 +272,18 @@ class TaskLimits(unittest.TestCase):
             (5000, "1 h 23 min 20 s", "1 h 23 min 21 s", "1 h 23 min 22 s"),
         ):
             config = {"max_task_seconds": seconds}
-            task = dict(id="long", seconds=seconds+1, status="running", started_at=0)
+            task = dict(id="long", seconds=seconds + 1, status="running", started_at=0)
             with self.assertRaises(ValueError) as error:
                 task_limits.admit(task, config)
-            self.assertEqual(str(error.exception),
-                             f"task long: estimate {estimate} exceeds task limit {label}; decompose it or recalibrate")
-            self.assertEqual(task_limits.warnings([task], config, now=seconds+2),
-                             [f"task long: forecast/cut {estimate}; elapsed {elapsed} exceeds task limit {label}; decompose it or recalibrate"])
+            self.assertEqual(
+                str(error.exception),
+                f"task long: estimate {estimate} exceeds task limit {label}; "
+                "decompose it or recalibrate",
+            )
+            self.assertEqual(
+                task_limits.warnings([task], config, now=seconds + 2),
+                [
+                    f"task long: forecast/cut {estimate}; elapsed {elapsed} "
+                    f"exceeds task limit {label}; decompose it or recalibrate"
+                ],
+            )
