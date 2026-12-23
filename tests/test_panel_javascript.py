@@ -379,3 +379,26 @@ class PanelJavaScript(unittest.TestCase):
         self.assertIn(
             "agents at once 2", self.js("document.querySelector('#sheetsum').textContent")
         )
+
+    def test_limit_labels_agree_in_tail_badge_and_warning(self):
+        # why: the same configured policy must not change units between visible surfaces.
+        # catches: the badge using raw fractional hours or the warning keeping hour-only text.
+        for seconds, label in ((86400, "1 d"), (1209600, "14 d"),
+                               (90061, "1 d 1 h 1 min 1 s"), (5000, "1 h 23 min 20 s")):
+            plan = dict(tasks=[dict(id="next", type="wait", seconds=seconds+60, basis="test")])
+            row = local_runs.make_row(start=-seconds-2, end=-1, model="sol",
+                                     kind="implementation", project=".", session="long")
+            self.open_panel(plan, [row], {"max_task_seconds": seconds}, 0)
+            self.assertEqual(self.js("document.querySelector('.tail-policy').textContent"),
+                             f"Running tasks are planned to at most {label} more")
+            self.assertEqual(self.js("document.querySelector('.badge.long').textContent"),
+                             f"over {label} at P80")
+            self.assertEqual(self.js("[...document.querySelectorAll('.warnbox li')].find(w=>w.textContent.startsWith('1 timing runs')).textContent"),
+                             f"1 timing runs over {label} screened from forecasts; observations retained")
+
+    def test_duration_rounds_before_choosing_minutes_or_hours(self):
+        # why: crossing the rounded hour boundary should not display a contradictory 60 min.
+        # catches: selecting the unit before rounding, or forcing estimates into days.
+        self.open_panel(*review_case())
+        self.assertEqual(self.js("[null,0,0.4,0.6,59.4,59.6,60,1440].map(dur)"),
+                         ["—", "0 min", "0 min", "1 min", "59 min", "1.0 h", "1.0 h", "24.0 h"])
