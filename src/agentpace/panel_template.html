@@ -259,8 +259,9 @@ function taskDur(k,q,st){
 function simulate(st){
  const cap=Number(optVal(st,'cap')), spans={}, out={}, ends={}, parts={};
  const changed=GLOBAL.filter(c=>st.g[c.k]!==c.def);
- const noScope=!Object.values(st.adds).some(a=>a.length)&&!Object.values(st.trim).some(v=>v!=='none');
- const single=changed.length===1&&noScope?DATA.single_options[changed[0].k+':'+st.g[changed[0].k]]:changed.length===0&&noScope?DATA.baseline:null;
+ const scopeChanges=DELIVERABLES.flatMap(d=>[...(st.adds[d.id]||[]).map(a=>d.id+':add:'+a.slice(1)),...(st.trim[d.id]&&st.trim[d.id]!=='none'?[d.id+':trim:'+st.trim[d.id]]:[])]);
+ const noScope=scopeChanges.length===0;
+ const single=changed.length===1&&noScope?DATA.single_options[changed[0].k+':'+st.g[changed[0].k]]:changed.length===0&&noScope?DATA.baseline:changed.length===0&&scopeChanges.length===1?DATA.scope_options[scopeChanges[0]]:null;
  for(let q=0;q<3;q++){
   const slots=Array(cap).fill(0);
   for(const k of ORDER){
@@ -300,7 +301,7 @@ function simulate(st){
   }
   parts[key]=p;
  }
- return {ends,out,parts,estimated:changed.length>1||!noScope};
+ return {ends,out,parts,estimated:changed.length+scopeChanges.length>1};
 }
 const BASE = simulate(fresh());
 const slowest = (sim,key) => { const p = sim.parts[key]; if(!p) return ''; const [k,v] = Object.entries(p).sort((a,b)=>b[1]-a[1])[0]; if(v<1) return '';

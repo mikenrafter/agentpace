@@ -240,6 +240,14 @@ def build(result, plan):
             options[control["k"] + ":" + value] = project(
                 tasks, summaries, change, int(value) if control["k"] == "cap" else cap
             )
+    scope_options = {}
+    for d in p["deliverables"]:
+        owned = {t["id"] for t in p["tracks"] if t["deliverable"] == d["id"]}
+        for section, choices in d.get("scope", {}).items():
+            for key, choice in choices.items():
+                scope_options[d["id"] + ":" + section + ":" + key] = project(
+                    tasks, summaries, {"scope": {t: choice["factor"] for t in owned}}, cap
+                )
     return dict(
         now=result.get("now", 0),
         clock=result.get("clock", "locale"),
@@ -248,6 +256,7 @@ def build(result, plan):
         controls=controls,
         order=[t["id"] for t in tasks],
         single_options=options,
+        scope_options=scope_options,
         baseline=project(tasks, summaries, {}, cap),
         warnings=result.get("warnings", []),
         plan_id=p.get("id", "plan"),
