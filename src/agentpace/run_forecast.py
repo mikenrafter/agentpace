@@ -155,3 +155,37 @@ def remaining(samples,elapsed):
     scale=max(1,weighted_quantile(pairs,.5))
     tail=[(-math.log(1-(i+.5)/100)*scale,1) for i in range(100)]
     return dict(forecast(tail),support=0,extrapolated=True,pairs=tail)
+
+
+def bounded_remaining(samples, elapsed, ceiling):
+    """Condition on elapsed time without turning a cap or tied support into certainty.
+
+    Truncate supported remaining observations at the ceiling. If none remain, or
+    an overrun leaves a point-mass tail, use an explicitly extrapolated exponential
+    truncated to that ceiling. The scale is the original median, at most the cap.
+    """
+    if not math.isfinite(ceiling) or ceiling <= 0:
+        raise ValueError("running_tail_seconds must be finite and positive")
+    samples = list(samples)
+    result = remaining(samples, elapsed)
+    original = [(float(x), 1) if isinstance(x, (int, float)) else x for x in samples]
+    center = weighted_quantile(original, 0.5)
+    capped = any(v > ceiling for v, _ in result["pairs"])
+    supported = [(v, w) for v, w in result["pairs"] if v <= ceiling]
+    checked = supported or result["pairs"]
+    collapsed = (elapsed >= center or capped) and (
+        weighted_quantile(checked, 0.5) == weighted_quantile(checked, 0.8)
+    )
+    reforecasted = not supported or collapsed
+    if reforecasted:
+        scale = min(ceiling, max(1, center))
+        mass = -math.expm1(-ceiling / scale)
+        supported = [(-scale * math.log1p(-(i + 0.5) / 100 * mass), 1) for i in range(100)]
+    return dict(
+        result,
+        **forecast(supported),
+        pairs=supported,
+        extrapolated=result["extrapolated"] or reforecasted,
+        tail_capped=capped,
+        reforecasted=reforecasted,
+    )

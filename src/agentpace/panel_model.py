@@ -8,7 +8,7 @@ GLOBAL = [
     dict(
         k="cap",
         label="Agents at once",
-        act="what-if",
+        act="yes",
         opts=[["1", "1", 1], ["2", "2", 2], ["3", "3", 3]],
         def_="1",
     ),
@@ -96,7 +96,17 @@ def build(result, plan):
     p = plan_layout.normalize(plan)
     tasks = deliverable.ordered(p["tasks"])
     summaries = {s["id"]: s for s in result["tasks"]}
-    texts = local_runs.workq_text(p.get("cwd", "."), p.get("workq_session"))
+    live = local_runs.workq_text(p.get("cwd", "."), p.get("workq_session"))
+    texts = {str(n): text for n, text in p.get("workq_cache", {}).items()}
+    texts.update({str(n): text for n, text in (live or {}).items()})
+    linked = plan_layout.referenced_workq(p)
+    warnings = list(result.get("warnings", []))
+    if linked and (live is None or any(n not in live for n in linked)):
+        warnings.append(
+            "workq unavailable; showing saved work items"
+            if any(str(n) in texts for n in linked)
+            else "workq unavailable"
+        )
     ds = []
     for d in p["deliverables"]:
         tracks = []
@@ -162,6 +172,8 @@ def build(result, plan):
                         - min(local_runs.epoch(t["started_at"]) for t in original)
                     ) / 60
                 link = m.get("workq")
+                if link and str(link["number"]) not in texts:
+                    link = None
                 midpoints.append(
                     dict(
                         id=m["id"],
@@ -187,7 +199,7 @@ def build(result, plan):
                 id=d["id"],
                 name=d["name"],
                 done=d["done_when"],
-                wq=[dict(n=n, t=texts.get(n, f"workq #{n}")) for n in d["workq"]],
+                wq=[dict(n=n, t=texts[str(n)]) for n in d["workq"] if str(n) in texts],
                 tracks=tracks,
                 scope=d.get("scope", {}),
             )
@@ -227,6 +239,6 @@ def build(result, plan):
         single_options=options,
         scope_options=scope_options,
         baseline=project(tasks, summaries, {}, cap),
-        warnings=result.get("warnings", []),
+        warnings=warnings,
         plan_id=p.get("id", "plan"),
     )

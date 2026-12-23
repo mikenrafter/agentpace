@@ -83,6 +83,7 @@ class PanelTracks(unittest.TestCase):
         )
         result = deliverable.simulate(plan, [], {}, now=1000, draws=100)
         self.assertLessEqual(result["p80"], 7200)
+        self.assertLess(result["p50"], result["p80"])
         self.assertTrue(any("tail capped" in warning for warning in result["warnings"]))
 
     def test_long_history_screened_without_deleting_observations(self):
@@ -214,3 +215,60 @@ class PanelTracks(unittest.TestCase):
         two = deliverable.timeline(tasks, {"a": 20, "b": 50, "next": 10}, agent_cap=2)
         self.assertEqual([one["tasks"][k]["start_s"] for k in ("a", "b", "next")], [0, 0, 50])
         self.assertEqual([two["tasks"][k]["start_s"] for k in ("a", "b", "next")], [0, 0, 20])
+
+    def test_overrunning_agent_keeps_a_bounded_remaining_spread(self):
+        # why: an empirical tail containing only repeated values must not imply certainty.
+        # catches: hard-clipping tails or trusting a collapsed set of surviving observations.
+        rows = [
+            local_runs.make_row(
+                start=-1000,
+                end=-1000 + v,
+                model="sol",
+                kind="implementation",
+                project=".",
+                session=str(v),
+            )
+            for v in (60, 120, 600)
+        ]
+        plan = dict(
+            tasks=[
+                dict(id="run", model="sol", kind="implementation", status="running", started_at=0)
+            ]
+        )
+        result = deliverable.simulate(
+            plan, rows, {"forecast_method": "reference"}, now=400, draws=100
+        )
+        task = result["tasks"][0]
+        self.assertLessEqual(task["commit"], task["p50"])
+        self.assertLess(task["p50"], task["p80"])
+        self.assertLessEqual(task["p80"], 7200)
+        self.assertTrue(any("re-forecast" in warning for warning in result["warnings"]))
+
+    def test_linking_workq_caches_saved_prose_and_survives_an_unavailable_cli(self):
+        # why: a panel refreshed outside the owner's queue must retain its saved work-item wording.
+        # catches: falling back to numbered references when an exporter cannot reach workq.
+        from unittest.mock import patch
+
+        from agentpace import panel_model, plan_layout
+
+        text = "🧰 review-ledger init copies --threat-model into shared review/threat-model.md"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "plan.json"
+            plan_state.create(path, self.plan(), now=0)
+            with patch.object(local_runs, "workq_text", return_value={116: text}):
+                plan_layout.set_entry(path, "deliverables", dict(id="ship", workq=[116]), now=1)
+            saved = plan_state.load(path)
+            self.assertEqual(saved.get("workq_cache"), {"116": text})
+            result = deliverable.simulate(saved, [], {}, now=100, draws=100)
+            with patch.object(local_runs, "workq_text", return_value=None):
+                model = panel_model.build(result, saved)
+            self.assertEqual(model["workq"]["116"], text)
+            self.assertEqual(
+                model["warnings"].count("workq unavailable; showing saved work items"), 1
+            )
+            self.assertEqual(next(c for c in model["controls"] if c["k"] == "cap")["act"], "yes")
+            saved.pop("workq_cache")
+            with patch.object(local_runs, "workq_text", return_value=None):
+                unavailable = panel_model.build(result, saved)
+            self.assertEqual(unavailable["warnings"].count("workq unavailable"), 1)
+            self.assertEqual(unavailable["deliverables"][0]["wq"], [])

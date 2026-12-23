@@ -571,20 +571,26 @@ def merge_ledger(rows, ledger):
 
 
 def workq_text(cwd, session=None):
-    """Read saved text at export time; unavailable workq leaves numbered references."""
+    """Return the saved board prose with marks, or None when WorkQ cannot be read."""
+    import os
     import shutil
 
     try:
         command = [shutil.which("workq") or "/nonexistent/workq"]
+        env = dict(os.environ)
         if session:
             command.extend(["-s", session])
+            env.pop("CLAUDE_CODE_SESSION_ID", None)
         reply = subprocess.run(  # noqa: S603 — fixed workq read command; no shell
             [*command, "board", "--json"],
             cwd=cwd,
             capture_output=True,
             text=True,
             timeout=2,
+            env=env,
         )
+        if reply.returncode:
+            return None
         rows = json.loads(reply.stdout)
         if isinstance(rows, dict):
             rows = rows.get("items", [])
@@ -596,4 +602,4 @@ def workq_text(cwd, session=None):
             for r in rows
         }
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-        return {}
+        return None

@@ -138,7 +138,7 @@ def normalize(plan):
     return p
 
 
-def set_entry(path, section, entry, now, config=None):
+def set_entry(path, section, entry, now, config=None, workq_session=None):
     """Upsert one hierarchy entry atomically; invalid edits leave the plan untouched."""
     from agentpace import plan_state
 
@@ -150,9 +150,40 @@ def set_entry(path, section, entry, now, config=None):
         else:
             rows.append(entry)
         normalize(plan)
+        if workq_session:
+            plan["workq_session"] = workq_session
+        cache_workq(plan)
         if section == "tasks":
             from agentpace import task_limits
 
             task_limits.admit(next(t for t in rows if t["id"] == entry["id"]), config or {})
         plan.setdefault("events", []).append(dict(action=section, at=now, id=entry["id"]))
     return entry
+
+
+def referenced_workq(plan):
+    """Numbers explicitly linked by deliverables and midpoints."""
+    return {n for d in plan.get("deliverables", []) for n in d.get("workq", [])} | {
+        m["workq"]["number"] for m in plan.get("midpoints", []) if m.get("workq")
+    }
+
+
+def cache_workq(plan):
+    """Keep linked prose with its plan so background exporters can read it offline."""
+    import os
+
+    from agentpace import local_runs
+
+    linked = referenced_workq(plan)
+    if not linked:
+        return
+    session = (
+        plan.get("workq_session")
+        or os.environ.get("CLAUDE_CODE_SESSION_ID")
+        or os.environ.get("WORKQ_SESSION")
+    )
+    if session:
+        plan["workq_session"] = session
+    texts = local_runs.workq_text(plan.get("cwd", "."), session)
+    cache = plan.setdefault("workq_cache", {})
+    cache.update({str(n): texts[n] for n in linked if texts and texts.get(n)})

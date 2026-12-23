@@ -22,6 +22,11 @@ agentpace plan task plan.json --entry-json '{"id":"compile","desc":"Compile the 
 ```
 
 These commands merge fields by id and validate the whole hierarchy before saving.
+When linking work items, they cache the saved WorkQ prose and emoji in
+`workq_cache`. Use `--workq-session SESSION` when the plan belongs to a different
+queue; the plan retains that selection. A later exporter reads live prose where
+available and uses the cache when offline. It shows one WorkQ-unavailable notice
+instead of substituting numbered references.
 A track's `after` edges gate both scheduling and `plan start`. Task dependencies
 continue to work across tracks and deliverables. Midpoints group tasks; their
 order alone does not introduce scheduling dependencies.
@@ -33,11 +38,13 @@ when their wording and factor have not been specified.
 
 Single process options are precomputed with the scheduler. Scope combinations
 are labelled estimates. Machine scenarios use stated duration factors for
-sandbox availability and contention, not measured host speedups. Extra agent
-capacity is a what-if until authorized through the normal spend catalogue.
+sandbox availability and contention, not measured host speedups. The agent-cap control describes an actionable change; applying a capacity change
+still uses the normal spend catalogue.
 
-Running conditional tails are capped at two hours by default, with a warning
-and a request to decompose or re-forecast. `running_tail_seconds` controls the
+Running conditional tails are truncated at two hours by default, with a warning
+and a request to decompose or re-forecast. An overrun whose remaining observations
+have collapsed to a repeated value is re-forecast with an explicitly extrapolated
+bounded tail; a cap never silently converts that uncertainty into a point estimate. `running_tail_seconds` controls the
 ceiling. Runs over two hours remain in the observation ledger but are screened
 from reference distributions and on-demand quantile training. Previously
 trained quantile model artifacts must be retrained to remove old outliers.

@@ -23,7 +23,7 @@ def render(result, plan):
     model = panel_model.build(result, plan)
     template = Path(__file__).with_name("panel_template.html").read_text()
     warnings = "".join(
-        '<div class="warnbox">' + html.escape(w) + "</div>" for w in result.get("warnings", [])
+        '<div class="warnbox">' + html.escape(w) + "</div>" for w in model.get("warnings", [])
     )
     template = template.replace(
         '<section class="runnow"', warnings + '<section data-role="summary" class="runnow"'

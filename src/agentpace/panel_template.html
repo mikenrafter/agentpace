@@ -320,8 +320,8 @@ const wide = (m, base) => `<div class="wide">${[['g','Commit'],['y','Median'],['
 const trackCols = (st, en) => `<span class="tri"><span class="c lab" style="color:var(--s-muted)"><i>starts</i>~${clk(st[1])}</span><span class="c lab g"><i>takes</i>${dur(en[0]-st[0])}</span><span class="c lab y"><i>slip</i>${signed(en[1]-en[0])}</span><span class="c lab r"><i>slip</i>${signed(en[2]-en[0])}</span></span>`;
 const whoChip = k => `<span class="who ${k.kind==='owner'?'you':''}">${escapeHTML(k.who)}</span>${roleMark(k)}<span class="role">${escapeHTML(k.role)}</span>`;
 const wqLead = w => w.done?'✓ Done: ':w.label==='closes'?'Closes: ':w.label==='needs'?'Needs: ':'Work item: ';
-const wqFold = w => `<details class="wqd ${w.done?'done':''}"><summary><b>${wqLead(w)}</b>${escapeHTML(DATA.workq[w.n]||w.t||("workq #"+w.n))}</summary><p>${escapeHTML(DATA.workq[w.n]||w.t||("workq #"+w.n))} <span style="opacity:.7">(workq #${w.n})</span></p></details>`;
-const wqFlat = w => w ? `<span class="wqflat ${w.done?'done':''}"><b>${wqLead(w)}</b>${escapeHTML(DATA.workq[w.n]||w.t||("workq #"+w.n))}</span>` : '';
+const wqFold = w => `<details class="wqd ${w.done?'done':''}"><summary><b>${wqLead(w)}</b>${escapeHTML(DATA.workq[w.n]||w.t||'')}</summary><p>${escapeHTML(DATA.workq[w.n]||w.t||'')} <span style="opacity:.7">(workq #${w.n})</span></p></details>`;
+const wqFlat = w => w ? `<span class="wqflat ${w.done?'done':''}"><b>${wqLead(w)}</b>${escapeHTML(DATA.workq[w.n]||w.t||'')}</span>` : '';
 
 function taskRow(k, sim){
   const e = sim.out['task.'+k.id]; const run = k.st==='running';

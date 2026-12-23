@@ -379,14 +379,15 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
             for key, q in (("commit", cut), ("p50", 0.5), ("p80", 0.8))
         }
         tail_capped = False
+        reforecasted = False
         if status == 'running':
-            conditioned = rf.remaining(pairs,elapsed)
-            pairs = conditioned['pairs']; support=conditioned['support']; extrapolated=conditioned['extrapolated']
             ceiling = float(config.get("running_tail_seconds", task_limits.limit(config)))
-            if not math.isfinite(ceiling) or ceiling <= 0:
-                raise ValueError("running_tail_seconds must be finite and positive")
-            tail_capped = any(v > ceiling for v, _ in pairs)
-            pairs = [(min(v, ceiling), w) for v, w in pairs]
+            conditioned = rf.bounded_remaining(pairs, elapsed, ceiling)
+            pairs = conditioned["pairs"]
+            support = conditioned["support"]
+            extrapolated = conditioned["extrapolated"]
+            tail_capped = conditioned["tail_capped"]
+            reforecasted = conditioned["reforecasted"]
         policy_cuts = {
             key: rf.weighted_quantile(pairs, q)
             for key, q in (("aggr", 0.3), ("bal", 0.4), ("safe", 0.5))
@@ -409,6 +410,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
                 original_quantiles=original_quantiles,
                 policy_cuts=policy_cuts,
                 tail_capped=tail_capped,
+                reforecasted=reforecasted,
                 elapsed_s=elapsed,
                 support=support,
                 extrapolated=extrapolated,
@@ -456,6 +458,11 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         f"task {s['id']}: running tail capped; decompose it or re-forecast"
         for s in summaries
         if s.get("tail_capped")
+    ]
+    warnings += [
+        f"task {s['id']}: remaining support re-forecast using bounded tail"
+        for s in summaries
+        if s.get("reforecasted")
     ]
     history_screened = sum(
         float(r.get("actual_s", 0)) > task_limits.DEFAULT_MAX_TASK_SECONDS for r in history

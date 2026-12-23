@@ -44,6 +44,7 @@ def create(path,plan,now=None,*,config=None,validate_estimates=True):
     from agentpace import plan_layout
 
     plan_layout.normalize(plan)
+    plan_layout.cache_workq(plan)
     plan.update(created_at=now,events=[],forecasts=[],outcomes=[])
     for task in plan['tasks']: task.setdefault('status','todo')
     save(path,plan)
@@ -245,7 +246,9 @@ def cmd_plan(args):
                 "task": "tasks",
             }[action],
             json.loads(args.entry_json),
-            now, config=config,
+            now,
+            config=config,
+            workq_session=args.workq_session,
         )
     elif action in ('start','done'): result=update(path,action,args.task,now,took=args.took)
     elif action=='note': result=note(path,args.task,kind=args.kind,text=args.text,saves_s=args.saves_s,now=now)
@@ -301,6 +304,7 @@ def add_commands(commands):
         parser=sub.add_parser(action); parser.add_argument('plan'); parser.add_argument('--json',action='store_true'); parser.add_argument('--at'); parser.add_argument('--config',default=str(Path.home()/'.config/agentpace/config.json'))
         if action in ("deliverable", "track", "midpoint", "task"):
             parser.add_argument("--entry-json", required=True)
+            parser.add_argument("--workq-session")
         if action=='init': parser.add_argument('--from',dest='source'); parser.add_argument('--cwd',default='.')
         if action in ('add','start','done'): parser.add_argument('task'); parser.add_argument('--took',type=float)
         if action=='note': parser.add_argument('task'); parser.add_argument('--kind',choices=NOTE_KINDS,required=True); parser.add_argument('--text',required=True); parser.add_argument('--saves-s',type=float,help='claimed seconds saved on the ETA; eta checks it against the scheduler')
