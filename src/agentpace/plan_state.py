@@ -41,6 +41,9 @@ def create(path,plan,now=None,*,config=None,validate_estimates=True):
     plan=copy.deepcopy(plan); plan.setdefault('id',Path(path).stem); plan.setdefault('cwd',str(Path.cwd())); plan.setdefault('tasks',[])
     if validate_estimates:
         for task in plan['tasks']: task_limits.admit(task, config or {})
+    from agentpace import plan_layout
+
+    plan_layout.normalize(plan)
     plan.update(created_at=now,events=[],forecasts=[],outcomes=[])
     for task in plan['tasks']: task.setdefault('status','todo')
     save(path,plan)
@@ -54,7 +57,10 @@ def update(path,action,task_id,now=None,took=None):
         if not task: raise ValueError('unknown plan task')
         if action=='start':
             if task.get('status','todo')!='todo': raise ValueError('only todo tasks can start')
-            dependencies=[t for t in plan['tasks'] if t['id'] in task.get('depends_on',[])]
+            from agentpace import plan_layout
+
+            effective = next(t for t in plan_layout.normalize(plan)["tasks"] if t["id"] == task_id)
+            dependencies = [t for t in plan["tasks"] if t["id"] in effective.get("depends_on", [])]
             if any(t.get('status')!='done' for t in dependencies): raise ValueError('task dependencies are not done')
             task.update(status='running',started_at=now)
             plan.setdefault('started_at',now)
@@ -85,6 +91,9 @@ def scope(path,*,added=None,removed=None,reason='',now=None,config=None):
             if not task: raise ValueError('unknown removed task')
             if task.get('status')=='done': raise ValueError('cannot remove completed work')
             task['status']='removed'; task['removed_at']=now
+        from agentpace import plan_layout
+
+        plan_layout.normalize(plan)
         plan['events'].append(dict(action='scope',at=now,added=added,removed=removed,reason=reason))
     return load(path)
 
@@ -219,8 +228,25 @@ def cmd_plan(args):
             **{k:v for k,v in (('model',args.model or ('sol' if args.type=='agent' else None)),('kind',args.kind or ('implementation' if args.type=='agent' else None))) if v})
         if args.seconds is not None: task.update(seconds=args.seconds,basis=args.basis)
         if args.took is not None and args.seconds is None: task.update(seconds=args.took,basis=args.basis)
+        for field in ("desc", "track", "midpoint", "role"):
+            if getattr(args, field, None) is not None:
+                task[field] = getattr(args, field)
         if args.allow_long is not None: task['allow_long']=args.allow_long
         result=scope(path,added=task,reason=args.reason,now=now,config=config)
+    elif action in ("deliverable", "track", "midpoint", "task"):
+        from agentpace import plan_layout
+
+        result = plan_layout.set_entry(
+            path,
+            {
+                "deliverable": "deliverables",
+                "track": "tracks",
+                "midpoint": "midpoints",
+                "task": "tasks",
+            }[action],
+            json.loads(args.entry_json),
+            now, config=config,
+        )
     elif action in ('start','done'): result=update(path,action,args.task,now,took=args.took)
     elif action=='note': result=note(path,args.task,kind=args.kind,text=args.text,saves_s=args.saves_s,now=now)
     elif action=='scope': result=scope(path,added=json.loads(args.add_json) if args.add_json else None,removed=args.remove,reason=args.reason,now=now,config=config)
@@ -257,12 +283,30 @@ def cmd_plan(args):
 def add_commands(commands):
     root=commands.add_parser('plan',help='agent: update the persistent deliverable plan as work proceeds')
     sub=root.add_subparsers(dest='plan_action',required=True)
-    for action in ('init','add','start','done','note','scope','deliver','sync','show'):
+    for action in (
+        "init",
+        "add",
+        "start",
+        "done",
+        "note",
+        "scope",
+        "deliver",
+        "sync",
+        "show",
+        "deliverable",
+        "track",
+        "midpoint",
+        "task",
+    ):
         parser=sub.add_parser(action); parser.add_argument('plan'); parser.add_argument('--json',action='store_true'); parser.add_argument('--at'); parser.add_argument('--config',default=str(Path.home()/'.config/agentpace/config.json'))
+        if action in ("deliverable", "track", "midpoint", "task"):
+            parser.add_argument("--entry-json", required=True)
         if action=='init': parser.add_argument('--from',dest='source'); parser.add_argument('--cwd',default='.')
         if action in ('add','start','done'): parser.add_argument('task'); parser.add_argument('--took',type=float)
         if action=='note': parser.add_argument('task'); parser.add_argument('--kind',choices=NOTE_KINDS,required=True); parser.add_argument('--text',required=True); parser.add_argument('--saves-s',type=float,help='claimed seconds saved on the ETA; eta checks it against the scheduler')
         if action=='add':
+            for field in ("desc", "track", "midpoint", "role"):
+                parser.add_argument("--" + field)
             parser.add_argument('--allow-long',metavar='REASON'); parser.add_argument('--task-json'); parser.add_argument('--model'); parser.add_argument('--kind'); parser.add_argument('--type',default='agent',choices=('agent','machine','wait')); parser.add_argument('--seconds',type=float); parser.add_argument('--basis',default=''); parser.add_argument('--depends-on',action='append',default=[]); parser.add_argument('--reason',default='')
         if action=='scope': parser.add_argument('--add-json'); parser.add_argument('--remove'); parser.add_argument('--reason',required=True)
         if action=='sync': parser.add_argument('--ledger',default=str(paths.vigil_ledger()))

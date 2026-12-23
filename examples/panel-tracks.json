@@ -1,0 +1,709 @@
+{
+  "deliverable": "Restructure: probe tooling installed, faults walked, phase-2 design checkpoints",
+  "tasks": [
+    {
+      "id": "residual-probes",
+      "type": "agent",
+      "model": "sol",
+      "kind": "green",
+      "effort": "high",
+      "status": "done",
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Residual probes",
+      "role": "green"
+    },
+    {
+      "id": "checkset-change-cost",
+      "type": "agent",
+      "model": "sol",
+      "kind": "green",
+      "effort": "high",
+      "status": "done",
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Checkset change cost",
+      "role": "green"
+    },
+    {
+      "id": "lessons-ledger",
+      "type": "agent",
+      "model": "sol",
+      "kind": "research",
+      "effort": "high",
+      "status": "done",
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Lessons ledger",
+      "role": "research"
+    },
+    {
+      "id": "fable-r1",
+      "type": "agent",
+      "model": "fable",
+      "kind": "review",
+      "effort": "high",
+      "status": "done",
+      "depends_on": [
+        "residual-probes",
+        "checkset-change-cost"
+      ],
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fable r1",
+      "role": "review"
+    },
+    {
+      "id": "fix-r1",
+      "type": "agent",
+      "model": "sol",
+      "kind": "fix",
+      "effort": "high",
+      "status": "done",
+      "depends_on": [
+        "fable-r1"
+      ],
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fix r1",
+      "role": "fix"
+    },
+    {
+      "id": "fable-r2",
+      "type": "agent",
+      "model": "fable",
+      "kind": "review",
+      "effort": "high",
+      "status": "done",
+      "depends_on": [
+        "fix-r1"
+      ],
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fable r2",
+      "role": "review"
+    },
+    {
+      "id": "fix-r2",
+      "type": "agent",
+      "model": "sol",
+      "kind": "fix",
+      "effort": "high",
+      "status": "done",
+      "depends_on": [
+        "fable-r2"
+      ],
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fix r2",
+      "role": "fix"
+    },
+    {
+      "id": "fable-r3",
+      "type": "agent",
+      "model": "fable",
+      "kind": "review",
+      "effort": "high",
+      "status": "done",
+      "depends_on": [
+        "fix-r2"
+      ],
+      "started_at": 1798013100.0,
+      "ended_at": 1798015288.177403,
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fable r3",
+      "role": "review"
+    },
+    {
+      "id": "rtk-passthrough",
+      "type": "agent",
+      "model": "sol",
+      "kind": "green",
+      "effort": "medium",
+      "depends_on": [],
+      "status": "running",
+      "forecast_s": 6300,
+      "started_at": 1798011688.177403,
+      "notes": "re-forecast 02:05 MST: patch done, final nix build queued on qex",
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Rtk passthrough",
+      "role": "green"
+    },
+    {
+      "id": "fix-r3",
+      "type": "agent",
+      "model": "sol",
+      "kind": "fix",
+      "effort": "high",
+      "depends_on": [
+        "fable-r3"
+      ],
+      "status": "running",
+      "forecast_s": 6300,
+      "started_at": 1798011688.177403,
+      "notes": "re-forecast 02:05 MST: S1-S10 + block default, Sol",
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Fix r3",
+      "role": "fix"
+    },
+    {
+      "id": "demo-and-page",
+      "type": "agent",
+      "model": "opus",
+      "kind": "orchestrate",
+      "depends_on": [
+        "fix-r3",
+        "rtk-passthrough"
+      ],
+      "status": "todo",
+      "forecast_s": 776.0609998703003,
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Demo and page",
+      "role": "orchestrate"
+    },
+    {
+      "id": "owner-signoff",
+      "type": "wait",
+      "depends_on": [
+        "demo-and-page"
+      ],
+      "status": "todo",
+      "seconds": 1800,
+      "basis": "front-agent guess: owner reading and answering one decision per question",
+      "forecast_s": 1800.0,
+      "track": "tools",
+      "midpoint": "tools-work",
+      "desc": "Owner signoff",
+      "role": "owner replies"
+    },
+    {
+      "id": "install",
+      "type": "agent",
+      "model": "opus",
+      "kind": "install",
+      "depends_on": [
+        "owner-signoff"
+      ],
+      "status": "todo",
+      "forecast_s": 776.0609998703003,
+      "track": "tools",
+      "midpoint": "tools-end",
+      "desc": "Install",
+      "role": "install"
+    },
+    {
+      "id": "alarm-faults",
+      "type": "agent",
+      "model": "opus",
+      "kind": "orchestrate",
+      "effort": "high",
+      "status": "done",
+      "started_at": 1797991020.0,
+      "ended_at": 1798015288.177403,
+      "track": "walk",
+      "midpoint": "walk-work",
+      "desc": "Alarm faults",
+      "role": "orchestrate"
+    },
+    {
+      "id": "phase2-probes",
+      "type": "agent",
+      "model": "sol",
+      "kind": "probe",
+      "effort": "medium",
+      "depends_on": [
+        "stressor-walk"
+      ],
+      "status": "todo",
+      "forecast_s": 1132.425999879837,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Phase2 probes",
+      "role": "probe"
+    },
+    {
+      "id": "faults-walk-1",
+      "type": "wait",
+      "seconds": 900,
+      "basis": "front-agent guess: one fault, one question",
+      "depends_on": [
+        "alarm-faults"
+      ],
+      "forecast_s": 900.0,
+      "status": "done",
+      "started_at": 1798015288.177403,
+      "ended_at": 1798015705.4739811,
+      "track": "walk",
+      "midpoint": "walk-work",
+      "desc": "Faults walk 1",
+      "role": "owner replies"
+    },
+    {
+      "id": "faults-walk-2",
+      "type": "wait",
+      "seconds": 900,
+      "basis": "front-agent guess: one fault, one question",
+      "depends_on": [
+        "faults-walk-1"
+      ],
+      "forecast_s": 900.0,
+      "status": "done",
+      "ended_at": 1798015705.4739811,
+      "started_at": 1798014805.4739811,
+      "track": "walk",
+      "midpoint": "walk-work",
+      "desc": "Faults walk 2",
+      "role": "owner replies"
+    },
+    {
+      "id": "faults-walk-3",
+      "type": "wait",
+      "seconds": 900,
+      "basis": "front-agent guess: one fault, one question",
+      "depends_on": [
+        "faults-walk-2"
+      ],
+      "forecast_s": 900.0,
+      "status": "done",
+      "ended_at": 1798015705.4739811,
+      "started_at": 1798014805.4739811,
+      "track": "walk",
+      "midpoint": "walk-work",
+      "desc": "Faults walk 3",
+      "role": "owner replies"
+    },
+    {
+      "id": "faults-walk-4",
+      "type": "wait",
+      "seconds": 900,
+      "basis": "front-agent guess: one fault, one question",
+      "depends_on": [
+        "faults-walk-3"
+      ],
+      "forecast_s": 900.0,
+      "status": "running",
+      "started_at": 1798015705.4739811,
+      "track": "walk",
+      "midpoint": "walk-work",
+      "desc": "Faults walk 4",
+      "role": "owner replies"
+    },
+    {
+      "id": "purpose-walk",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "faults-walk-4",
+        "install"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Purpose walk",
+      "role": "design"
+    },
+    {
+      "id": "stressor-walk",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "purpose-walk"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Stressor walk",
+      "role": "design"
+    },
+    {
+      "id": "data-draft",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "phase2-probes"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Data draft",
+      "role": "design"
+    },
+    {
+      "id": "data-owner",
+      "type": "wait",
+      "seconds": 1800,
+      "basis": "front-agent guess, under the 2 h rule: owner reads one draft and answers its decisions",
+      "depends_on": [
+        "data-draft"
+      ],
+      "forecast_s": 1800.0,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Data owner",
+      "role": "owner replies"
+    },
+    {
+      "id": "data-spec",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "data-owner"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-end",
+      "desc": "Data spec",
+      "role": "design"
+    },
+    {
+      "id": "band-link-draft",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "data-draft"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Band link draft",
+      "role": "design"
+    },
+    {
+      "id": "band-link-owner",
+      "type": "wait",
+      "seconds": 1800,
+      "basis": "front-agent guess, under the 2 h rule: owner reads one draft and answers its decisions",
+      "depends_on": [
+        "band-link-draft"
+      ],
+      "forecast_s": 1800.0,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Band link owner",
+      "role": "owner replies"
+    },
+    {
+      "id": "band-link-spec",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "band-link-owner"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-end",
+      "desc": "Band link spec",
+      "role": "design"
+    },
+    {
+      "id": "haptics-draft",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "band-link-draft"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Haptics draft",
+      "role": "design"
+    },
+    {
+      "id": "haptics-owner",
+      "type": "wait",
+      "seconds": 1800,
+      "basis": "front-agent guess, under the 2 h rule: owner reads one draft and answers its decisions",
+      "depends_on": [
+        "haptics-draft"
+      ],
+      "forecast_s": 1800.0,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Haptics owner",
+      "role": "owner replies"
+    },
+    {
+      "id": "haptics-spec",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "haptics-owner"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-end",
+      "desc": "Haptics spec",
+      "role": "design"
+    },
+    {
+      "id": "gestures-draft",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "haptics-draft"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Gestures draft",
+      "role": "design"
+    },
+    {
+      "id": "gestures-owner",
+      "type": "wait",
+      "seconds": 1800,
+      "basis": "front-agent guess, under the 2 h rule: owner reads one draft and answers its decisions",
+      "depends_on": [
+        "gestures-draft"
+      ],
+      "forecast_s": 1800.0,
+      "track": "design",
+      "midpoint": "design-work",
+      "desc": "Gestures owner",
+      "role": "owner replies"
+    },
+    {
+      "id": "gestures-spec",
+      "type": "agent",
+      "model": "opus",
+      "kind": "design",
+      "effort": "high",
+      "depends_on": [
+        "gestures-owner"
+      ],
+      "forecast_s": 846.6010000705719,
+      "track": "design",
+      "midpoint": "design-end",
+      "desc": "Gestures spec",
+      "role": "design"
+    },
+    {
+      "id": "walk-changes",
+      "type": "agent",
+      "model": "sol",
+      "kind": "fix",
+      "effort": "high",
+      "depends_on": [],
+      "status": "running",
+      "forecast_s": 1487.2510001659393,
+      "started_at": 1798015705.4739811,
+      "notes": "Opus 5.6: FW-1/2/3/7 on pilot/alarm-faults",
+      "track": "changes",
+      "midpoint": "changes-end",
+      "desc": "Walk changes",
+      "role": "fix"
+    }
+  ],
+  "id": "restructure-tooling",
+  "cwd": "/repo",
+  "created_at": 1798013937.41068,
+  "deliverables": [
+    {
+      "id": "tools",
+      "name": "Probe tooling installed",
+      "done_when": "residual, checkset, agentpace and rtk installed, running commit verified",
+      "workq": [
+        116,
+        118
+      ],
+      "scope": {
+        "add": {
+          "s": {
+            "wording": "fix the agentpace tail blow-up (#118)",
+            "factor": 1.1
+          },
+          "m": {
+            "wording": "keep each review ledger's own threat model (#116)",
+            "factor": 1.25
+          },
+          "l": {
+            "wording": "fix the tq Dart grammar (#117) and a probe dry run on edge",
+            "factor": 1.45
+          }
+        },
+        "trim": {
+          "s": {
+            "wording": "skip the demo rerun; sign off from receipts",
+            "factor": 0.9
+          },
+          "m": {
+            "wording": "install residual and checkset now; agentpace and rtk later",
+            "factor": 0.75
+          },
+          "l": {
+            "wording": "install residual only",
+            "factor": 0.6
+          }
+        }
+      }
+    },
+    {
+      "id": "faults",
+      "name": "Fault walk changes ready",
+      "done_when": "Fault walk answers implemented and reviewed",
+      "workq": [
+        119
+      ],
+      "scope": {
+        "add": {
+          "s": {
+            "wording": "a listening check of the rooster files first",
+            "factor": 1.1
+          },
+          "m": {
+            "wording": "a wider test run before the build",
+            "factor": 1.25
+          },
+          "l": {
+            "wording": "auto nightstand (FW-4) in this APK",
+            "factor": 1.45
+          }
+        },
+        "trim": {
+          "s": {
+            "wording": "leave the rooster as is",
+            "factor": 0.9
+          },
+          "m": {
+            "wording": "leave the rooster and the charging sunrise out",
+            "factor": 0.75
+          },
+          "l": {
+            "wording": "the four fault fixes only, no walk answers",
+            "factor": 0.6
+          }
+        }
+      }
+    },
+    {
+      "id": "design",
+      "name": "Restructure design, ready to build",
+      "done_when": "Four foundation specs signed off",
+      "workq": [
+        117
+      ],
+      "scope": {
+        "add": {
+          "s": {
+            "wording": "a third probe per stressor",
+            "factor": 1.1
+          },
+          "m": {
+            "wording": "walk the lessons ledger with you first",
+            "factor": 1.25
+          },
+          "l": {
+            "wording": "an alarm-core draft in this round",
+            "factor": 1.45
+          }
+        },
+        "trim": {
+          "s": {
+            "wording": "probe two stressors, not all that touch two foundations",
+            "factor": 0.9
+          },
+          "m": {
+            "wording": "designed probes only, no blind ones",
+            "factor": 0.75
+          },
+          "l": {
+            "wording": "data and band link now; haptics and gestures next round",
+            "factor": 0.6
+          }
+        }
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "tools",
+      "name": "Fixes, review and install",
+      "deliverable": "tools"
+    },
+    {
+      "id": "walk",
+      "name": "Faults walk and changes",
+      "deliverable": "faults"
+    },
+    {
+      "id": "changes",
+      "name": "Fault walk implementation",
+      "deliverable": "faults"
+    },
+    {
+      "id": "design",
+      "name": "Foundation design",
+      "deliverable": "design"
+    }
+  ],
+  "midpoints": [
+    {
+      "id": "tools-work",
+      "name": "Work in",
+      "subtitle": "Current work",
+      "track": "tools"
+    },
+    {
+      "id": "tools-end",
+      "name": "Installed and verified",
+      "track": "tools",
+      "endpoint": true
+    },
+    {
+      "id": "walk-work",
+      "name": "Work in",
+      "subtitle": "Current work",
+      "track": "walk"
+    },
+    {
+      "id": "walk-end",
+      "name": "Answers implemented",
+      "track": "walk",
+      "endpoint": true
+    },
+    {
+      "id": "design-work",
+      "name": "Work in",
+      "subtitle": "Current work",
+      "track": "design"
+    },
+    {
+      "id": "design-end",
+      "name": "Specs ready",
+      "track": "design",
+      "endpoint": true
+    },
+    {
+      "id": "changes-end",
+      "name": "Answers implemented",
+      "track": "changes",
+      "endpoint": true,
+      "workq": {
+        "number": 119,
+        "relation": "closes"
+      }
+    }
+  ]
+}

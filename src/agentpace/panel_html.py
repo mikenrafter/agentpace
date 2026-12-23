@@ -1,4 +1,33 @@
-"""Export the track panel as a self-contained HTML snapshot."""
+"""Self-contained panel snapshot using the signed-off track presentation."""
+
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+
+from agentpace import panel_model
+
+
+def _json(value):
+    return (
+        json.dumps(value, ensure_ascii=True)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+
 
 def render(result, plan):
-    return ''
+    """Embed scheduler projections as inert JSON; never interpolate plan text as HTML."""
+    model = panel_model.build(result, plan)
+    template = Path(__file__).with_name("panel_template.html").read_text()
+    warnings = "".join(
+        '<div class="warnbox">' + html.escape(w) + "</div>" for w in result.get("warnings", [])
+    )
+    template = template.replace(
+        '<section class="runnow"', warnings + '<section data-role="summary" class="runnow"'
+    )
+    snapshot = '<script id="agentpace-state" type="application/json">' + _json(result) + "</script>"
+    template = template.replace('<script id="panel-data"', snapshot + '<script id="panel-data"')
+    return template.replace("__PANEL_DATA__", _json(model))

@@ -10,12 +10,19 @@ import itertools
 import math
 import statistics
 
-from agentpace import exclusions
+from agentpace import exclusions, task_limits
 from agentpace import local_runs as lr
 
 
 def context(query, history):
-    return _context(query, exclusions.usable(history))
+    return _context(
+        query,
+        [
+            r
+            for r in exclusions.usable(history)
+            if r["actual_s"] <= task_limits.DEFAULT_MAX_TASK_SECONDS
+        ],
+    )
 
 
 def _context(query, usable):
@@ -76,13 +83,20 @@ def weighted_quantiles(pairs,qs):
 
 
 def distribution(train,query,mode='reference',drop=()):
+    train = [
+        r for r in train if float(r.get("actual_s", 0)) <= task_limits.DEFAULT_MAX_TASK_SECONDS
+    ]
     if mode=='quantile':
         from agentpace import quantiles as qt
         model=query.get('_quantile_model') or qt.load_runtime()
         if 'reference' in model:
             return distribution(model['reference'],query,'reference',model['drop'])
         return qt.samples(model,query)
-    usable=[r for r in exclusions.usable(train) if r.get('censor_reason','none')=='none' and r['actual_s']>0]
+    usable = [
+        r
+        for r in exclusions.usable(train)
+        if r.get("censor_reason", "none") == "none" and r["actual_s"] > 0
+    ]
     if not usable:
         raise ValueError('no uncensored completed reference runs')
     if mode=='ridge':

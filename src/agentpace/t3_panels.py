@@ -22,7 +22,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
-from agentpace import deliverable, eta_html, local_runs, plan_state
+from agentpace import deliverable, local_runs, panel_html, plan_state
 
 PANEL_ENV = ("T3_PANEL_URL", "T3_THREAD_ID", "T3_PANEL_TOKEN")
 PANEL_LIMIT = 2048
@@ -73,9 +73,11 @@ def _utc(at: float) -> str:
     return datetime.fromtimestamp(at, timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _local_time(at: float) -> str:
+def _local_time(at: float, clock: str = "locale") -> str:
     zone = os.environ.get("AGENTPACE_TIMEZONE")
     local = datetime.fromtimestamp(at, ZoneInfo(zone) if zone else None)
+    if clock == "24h":
+        return local.strftime("%H:%M")
     hour = local.hour % 12 or 12
     return f"{hour}:{local.minute:02} {'AM' if local.hour < 12 else 'PM'}"
 
@@ -104,7 +106,7 @@ def _panel(
     if not short_name:
         name = plan.get("deliverable") or plan.get("id") or "Deliverable"
         short_name = " ".join(name.split()[:3])
-    suffix = f" ~{_local_time(p50)}"
+    suffix = f" ~{_local_time(p50, forecast.get('clock', 'locale'))}"
     return {
         "kind": "estimate",
         "source": "agentpace",
@@ -217,7 +219,7 @@ def _refresh(path: Path, now: float, state: Path, url: str, thread: str, token: 
         deliverable.eta_arguments(parser)
         args = parser.parse_args([str(path), "--now", str(now)])
         plan, forecast, _ = deliverable.forecast_eta(args, sync_ledger=False, plan=plan)
-        html = eta_html.render(forecast, plan).encode("utf-8")
+        html = panel_html.render(forecast, plan).encode("utf-8")
         if len(html) > HTML_LIMIT:
             raise ValueError("ETA HTML exceeds the T3 view limit")
 

@@ -272,6 +272,11 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     from agentpace import run_forecast as rf, machine_timings as mt
     from agentpace import research
     from agentpace import task_limits
+    from agentpace import plan_layout
+
+    plan = plan_layout.normalize(plan)
+    if config.get("clock", "locale") not in ("locale", "24h", "12h"):
+        raise ValueError("clock must be locale, 24h or 12h")
     rows=research.deduplicate(rows)
     if draws < 100:
         raise ValueError('draws must be at least 100')
@@ -359,13 +364,49 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
             from agentpace import pause_clock
             separate_risks=pause_clock.risk_terms(dict(query,budget_remaining_pct=task.get('budget_remaining_pct')))
         else: raise ValueError('task type must be agent, machine or wait')
+        original_quantiles = {
+            key: rf.weighted_quantile(pairs, q)
+            for key, q in (("commit", cut), ("p50", 0.5), ("p80", 0.8))
+        }
+        tail_capped = False
         if status == 'running':
             conditioned = rf.remaining(pairs,elapsed)
             pairs = conditioned['pairs']; support=conditioned['support']; extrapolated=conditioned['extrapolated']
+            ceiling = float(config.get("running_tail_seconds", task_limits.limit(config)))
+            if not math.isfinite(ceiling) or ceiling <= 0:
+                raise ValueError("running_tail_seconds must be finite and positive")
+            tail_capped = any(v > ceiling for v, _ in pairs)
+            pairs = [(min(v, ceiling), w) for v, w in pairs]
+        policy_cuts = {
+            key: rf.weighted_quantile(pairs, q)
+            for key, q in (("aggr", 0.3), ("bal", 0.4), ("safe", 0.5))
+        }
         durations = rf.weighted_quantiles(pairs,ranks)
         committed = rf.weighted_quantile(pairs,cut)
         samples[task['id']] = durations; cuts[task['id']] = committed
-        summaries.append(dict(id=task['id'],type=typ,status=status,appetite=name,quantile=cut,source=source,needs_owner=needs_owner,commit=committed,p50=rf.weighted_quantile(pairs,.5),p80=rf.weighted_quantile(pairs,.8),elapsed_s=elapsed,support=support,extrapolated=extrapolated,context=task_context,support_source=support_source,separate_risks=separate_risks))
+        summaries.append(
+            dict(
+                id=task["id"],
+                type=typ,
+                status=status,
+                appetite=name,
+                quantile=cut,
+                source=source,
+                needs_owner=needs_owner,
+                commit=committed,
+                p50=rf.weighted_quantile(pairs, 0.5),
+                p80=rf.weighted_quantile(pairs, 0.8),
+                original_quantiles=original_quantiles,
+                policy_cuts=policy_cuts,
+                tail_capped=tail_capped,
+                elapsed_s=elapsed,
+                support=support,
+                extrapolated=extrapolated,
+                context=task_context,
+                support_source=support_source,
+                separate_risks=separate_risks,
+            )
+        )
     for entry in tradeoffs:
         if entry.get('mechanism') == 'extra-agents':
             entry['eta_savings_s'] = schedule(tasks,cuts,int(config.get('agent_cap',1)))-schedule(tasks,cuts,cap)
@@ -401,7 +442,49 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
             summary['research_history']=research.history(rows)
             summary['warning']=research.warning(summary['research_history'])
     warnings=task_limits.warnings(tasks,config,now,summaries)
-    return dict(warnings=warnings,reliable=not unbounded,unbounded_tasks=unbounded,commit_is_actionable=not unbounded,eta_status='illustrative-unbounded-research' if unbounded else 'modelled',commit=commit,p50=p50,p80=p80,experimental=any(t['support_source']=='interpolated-quantiles' for t in summaries),total_p50=elapsed_plan+p50,total_p80=elapsed_plan+p80,elapsed_s=elapsed_plan,actual_work_s=actual_work,tasks=summaries,tradeoffs=tradeoffs,available_spend=available,schedule=planned,speedups=faster,agent_cap=cap,deadline_met=None if unbounded or not plan.get('target_s') else commit<=plan['target_s'],dependence='shared residual rank across remaining tasks',what_would_change_it=['scope changes','running-task tail support','machine host/contention','owner-authorized policy changes'])
+    warnings += [
+        f"task {s['id']}: running tail capped; decompose it or re-forecast"
+        for s in summaries
+        if s.get("tail_capped")
+    ]
+    history_screened = sum(
+        float(r.get("actual_s", 0)) > task_limits.DEFAULT_MAX_TASK_SECONDS for r in history
+    )
+    if history_screened:
+        warnings.append(
+            f"{history_screened} timing runs over 2 h screened from forecasts; observations retained"
+        )
+    return dict(
+        now=now,
+        clock=config.get("clock", "locale"),
+        warnings=warnings,
+        reliable=not unbounded,
+        unbounded_tasks=unbounded,
+        commit_is_actionable=not unbounded,
+        eta_status="illustrative-unbounded-research" if unbounded else "modelled",
+        commit=commit,
+        p50=p50,
+        p80=p80,
+        experimental=any(t["support_source"] == "interpolated-quantiles" for t in summaries),
+        total_p50=elapsed_plan + p50,
+        total_p80=elapsed_plan + p80,
+        elapsed_s=elapsed_plan,
+        actual_work_s=actual_work,
+        tasks=summaries,
+        tradeoffs=tradeoffs,
+        available_spend=available,
+        schedule=planned,
+        speedups=faster,
+        agent_cap=cap,
+        deadline_met=None if unbounded or not plan.get("target_s") else commit <= plan["target_s"],
+        dependence="shared residual rank across remaining tasks",
+        what_would_change_it=[
+            "scope changes",
+            "running-task tail support",
+            "machine host/contention",
+            "owner-authorized policy changes",
+        ],
+    )
 
 
 def forecast_eta(args, *, sync_ledger=True, plan=None):
@@ -435,6 +518,11 @@ def forecast_eta(args, *, sync_ledger=True, plan=None):
     if config.get('forecast_method')=='quantile' and Path(args.data).resolve()!=(paths.home()/'local-runs.jsonl').resolve():
         from agentpace import quantiles as qt
         artifact=qt.load_runtime()
+        from agentpace import task_limits
+
+        rows = [
+            r for r in rows if float(r.get("actual_s", 0)) <= task_limits.DEFAULT_MAX_TASK_SECONDS
+        ]
         config['quantile_model']=dict(reference=rows,drop=[]) if 'reference' in artifact else qt.fit(rows,**artifact['settings'])
     timings = list(lr.json_lines(args.timings)) if Path(args.timings).exists() else []
     from agentpace import machine_timings as mt
@@ -497,6 +585,10 @@ def cmd_eta(args):
         for task in result['tasks']:
             if task['needs_owner']: print(f"  {task['id']}: requested appetite needs_owner=true; configured cut retained")
         print('What changes this ETA: scope, running-task tail support, host/contention, owner-authorized policy changes.')
+    if args.panel_html:
+        from agentpace import panel_html, state_html
+
+        state_html.write(args.panel_html, panel_html.render(result, plan))
     if args.html:
         from agentpace import eta_html, state_html
         state_html.write(args.html, eta_html.render(result, plan, keep=args.keep, no_defer=args.no_defer))
@@ -521,6 +613,11 @@ def eta_arguments(parser):
     parser.add_argument('--data', default=str(paths.home()/'local-runs.jsonl'))
     parser.add_argument('--timings', default=str(paths.home()/'machine-times.jsonl'))
     parser.add_argument('--json', action='store_true')
+    parser.add_argument(
+        "--panel-html",
+        metavar="PATH",
+        help="write the interactive track panel as self-contained HTML",
+    )
     parser.add_argument('--html', metavar='PATH', help='also write the ETA as one self-contained HTML page with the --json snapshot embedded')
     parser.add_argument('--allow-spend',action='append',default=[])
     parser.add_argument('--owner-grant',help='verbatim owner quote authorizing the requested override; logged, never invented')
