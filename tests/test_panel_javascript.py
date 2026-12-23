@@ -1,0 +1,239 @@
+"""Exercise exported JavaScript in Chromium; absent browsers produce an explicit skip."""
+
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from agentpace import deliverable, local_runs, panel_html
+from tests.panel_browser import Browser
+
+CHROMIUM = (
+    os.environ.get("AGENTPACE_CHROMIUM")
+    or shutil.which("chromium")
+    or shutil.which("chromium-browser")
+)
+
+
+def review_case():
+    rows = [
+        local_runs.make_row(
+            start=-2000,
+            end=-2000 + v,
+            model="sol",
+            kind="implementation",
+            project=".",
+            session=str(v),
+        )
+        for v in range(60, 1201, 60)
+    ]
+    plan = dict(
+        id="browser-case",
+        deliverables=[
+            dict(
+                id="open",
+                name="Open",
+                done_when="Implemented",
+                planned_scope="The original scope wording",
+                scope={"add": {"s": dict(wording="One extra check", factor=1.5)}},
+            ),
+            dict(id="done", name="Finished", done_when="Saved"),
+            dict(id="empty", name="Empty", done_when="Nothing"),
+        ],
+        tracks=[dict(id=k, name=k, deliverable=k) for k in ("open", "done", "empty")],
+        tasks=[
+            dict(
+                id="agent",
+                model="sol",
+                kind="implementation",
+                status="running",
+                started_at=0,
+                track="open",
+            ),
+            dict(
+                id="unsafe",
+                type="wait",
+                seconds=5,
+                basis="test",
+                track="open",
+                status="<svg onload=window.r1Status=1></svg>",
+            ),
+            dict(id="long", type="wait", seconds=4000, basis="test", track="open"),
+            dict(
+                id="finished",
+                type="wait",
+                seconds=90,
+                basis="test",
+                track="done",
+                status="done",
+                started_at=10,
+                ended_at=100,
+                actual_s=90,
+                forecast_s=120,
+            ),
+        ],
+    )
+    return plan, rows, dict(clock="24h", forecast_method="reference", max_task_seconds=3600), 650
+
+
+@unittest.skipUnless(
+    CHROMIUM and os.name == "posix" and shutil.which("bash"),
+    "Chromium absent; set AGENTPACE_CHROMIUM to run panel JavaScript checks",
+)
+class PanelJavaScript(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.browser = Browser(CHROMIUM, self.root)
+        self.addCleanup(self.browser.close)
+
+    def open_panel(self, plan, rows, config, now):
+        result = deliverable.simulate(plan, rows, config, now=now, draws=100)
+        with patch.object(local_runs, "workq_text", return_value={}):
+            (self.root / "panel.html").write_text(panel_html.render(result, plan))
+        target = self.browser.call("Target.createTarget", dict(url="about:blank"))["targetId"]
+        self.session = self.browser.call(
+            "Target.attachToTarget", dict(targetId=target, flatten=True)
+        )["sessionId"]
+        for domain in ("Page", "Runtime", "Log"):
+            self.browser.call(domain + ".enable", session=self.session)
+        self.browser.call(
+            "Emulation.setDeviceMetricsOverride",
+            dict(width=411, height=900, deviceScaleFactor=1, mobile=False),
+            self.session,
+        )
+        self.browser.call(
+            "Page.navigate", dict(url=(self.root / "panel.html").as_uri()), self.session
+        )
+        self.js(
+            "new Promise(r=>{if(document.readyState==='complete')r();else addEventListener('load',r,{once:true})})"
+        )
+        self.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+
+    def js(self, expression):
+        return self.browser.evaluate(expression, self.session)
+
+    def test_status_and_policy_labels_are_text(self):
+        # why: valid plan strings must never execute as markup in a standalone export.
+        # catches: deleting either status or policy-label escapeHTML call.
+        self.open_panel(*review_case())
+        self.assertIsNone(self.js("window.r1Status"))
+        self.assertTrue(
+            self.js(
+                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent.includes('<svg'))"
+            )
+        )
+        self.js(
+            "(()=>{const t=DELIVERABLES[0].tracks[0].ms[0].tasks.find(t=>t.id==='unsafe');t.st='todo';t.policy_label='<svg onload=window.r1Policy=1></svg>';render();})()"
+        )
+        self.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        self.assertIsNone(self.js("window.r1Policy"))
+        self.assertTrue(
+            self.js(
+                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent.includes('<svg'))"
+            )
+        )
+
+    def test_combined_estimate_labels_policy_cut_and_state(self):
+        # why: users need honest copy at every place a proposed scenario can be read or sent.
+        # catches: dropping Combined estimate, displaying the wrong policy cut, or fake done clocks.
+        self.open_panel(*review_case())
+        self.assertTrue(
+            self.js(
+                "(()=>{const s=document.querySelector('[data-key=\"dl:done\"] summary');return s.textContent.includes('done')&&!s.querySelector('.wide');})()"
+            )
+        )
+        self.assertTrue(
+            self.js(
+                "(()=>{const s=document.querySelector('[data-key=\"dl:empty\"] summary');return s.textContent.includes('nothing planned')&&!s.querySelector('.wide');})()"
+            )
+        )
+        self.assertTrue(
+            self.js(
+                "(()=>{const t=document.querySelector('[data-key=\"task:finished\"]');return t.textContent.includes('(recorded)')&&!t.textContent.includes('Commit cut');})()"
+            )
+        )
+        self.assertTrue(self.js("document.querySelector('.runnow .el').classList.contains('over')"))
+        self.js('document.querySelector(\'[data-g="policy"][data-v="aggr"]\').click()')
+        self.assertEqual(
+            self.js(
+                "(()=>{const t=document.querySelector('[data-key=\"task:agent\"]');return [...t.querySelectorAll('dt')].find(d=>d.textContent==='Commit cut').nextElementSibling.textContent;})()"
+            ),
+            "2 min at aggressive P30",
+        )
+        self.js(
+            'document.querySelector(\'#reset\').click();document.querySelector(\'[data-g="cap"][data-v="2"]\').click();document.querySelector(\'[data-add="open"][data-v="as"]\').click()'
+        )
+        self.assertAlmostEqual(
+            self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[1]"),
+            6.25,
+        )
+        self.assertTrue(
+            self.js(
+                "document.querySelector('[data-sum=\"process\"]').value.startsWith('Combined estimate')"
+            )
+        )
+        self.assertTrue(
+            self.js("document.querySelector('#sheetsum').textContent.includes('Combined estimate')")
+        )
+        self.assertTrue(
+            self.js(
+                "document.querySelector('#runnow h1').textContent.includes('Combined estimate')"
+            )
+        )
+
+    def test_client_caps_after_scope_and_labels_remaining(self):
+        # why: combined changes use client scheduling instead of a precomputed single-option pass.
+        # catches: moving the client cap before the scope factor or showing todo elapsed zero.
+        rows = [
+            local_runs.make_row(
+                start=-10000,
+                end=-10000 + v,
+                model="sol",
+                kind="implementation",
+                project=".",
+                session=str(v),
+            )
+            for v in (6000, 6600, 7200)
+        ]
+        plan = dict(
+            deliverables=[
+                dict(
+                    id="open",
+                    name="Work",
+                    scope={"add": {"s": dict(wording="Extra work", factor=1.45)}},
+                )
+            ],
+            tasks=[
+                dict(
+                    id="agent", model="sol", kind="implementation", status="running", started_at=0
+                ),
+                dict(id="later", type="wait", seconds=5, basis="test"),
+            ],
+        )
+        self.open_panel(plan, rows, dict(clock="24h", forecast_method="reference"), 100)
+        self.js(
+            'document.querySelector(\'[data-g="cap"][data-v="2"]\').click();document.querySelector(\'[data-add="open"][data-v="as"]\').click()'
+        )
+        self.assertEqual(
+            self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[2]"),
+            120,
+        )
+        self.assertTrue(
+            self.js(
+                "document.querySelector('[data-key=\"task:agent\"]').textContent.includes('Median remaining')"
+            )
+        )
+        self.assertTrue(
+            self.js(
+                "document.querySelector('[data-key=\"task:agent\"]').textContent.includes('P80 remaining')"
+            )
+        )
+        self.assertFalse(
+            self.js(
+                "document.querySelector('[data-key=\"task:later\"]').textContent.includes('Elapsed')"
+            )
+        )
