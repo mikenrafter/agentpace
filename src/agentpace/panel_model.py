@@ -63,11 +63,12 @@ def duration_label(seconds):
     seconds = max(1, round(seconds))
     if seconds < 120:
         return f"{seconds} s"
-    hours, rest = divmod(seconds, 3600)
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
     minutes, seconds = divmod(rest, 60)
     return " ".join(
         f"{value} {unit}"
-        for value, unit in ((hours, "h"), (minutes, "min"), (seconds, "s"))
+        for value, unit in ((days, "d"), (hours, "h"), (minutes, "min"), (seconds, "s"))
         if value
     )
 
@@ -92,7 +93,7 @@ def project(tasks, summaries, state, cap):
                 seconds = min(
                     seconds,
                     state.get(
-                        "tail",
+                        "running_tail_seconds",
                         summary.get("tail_ceiling") or 7200,
                     ),
                 )

@@ -94,7 +94,9 @@ class PanelReview(unittest.TestCase):
         )
         summaries = {s["id"]: s for s in result["tasks"]}
         for ceiling in (3600, 7200):
-            end = panel_model.project([task], summaries, {"tail": ceiling}, 1)["run"]["end"]
+            end = panel_model.project([task], summaries, {"running_tail_seconds": ceiling}, 1)[
+                "run"
+            ]["end"]
             self.assertLessEqual(end[0], end[1])
             self.assertLessEqual(end[1], end[2])
             self.assertLessEqual(end[2], ceiling / 60)
