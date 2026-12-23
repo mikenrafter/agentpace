@@ -109,7 +109,8 @@ class PanelJavaScript(unittest.TestCase):
             "Page.navigate", dict(url=(self.root / "panel.html").as_uri()), self.session
         )
         self.js(
-            "new Promise(r=>{if(document.readyState==='complete')r();else addEventListener('load',r,{once:true})})"
+            "new Promise(r=>{if(document.readyState==='complete')r();else addEv"
+            "entListener('load',r,{once:true})})"
         )
         self.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
 
@@ -125,17 +126,21 @@ class PanelJavaScript(unittest.TestCase):
         self.assertIsNone(self.js("window.r1Status"))
         self.assertTrue(
             self.js(
-                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent.includes('<svg'))"
+                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent."
+                "includes('<svg'))"
             )
         )
         self.js(
-            "(()=>{const t=DELIVERABLES[0].tracks[0].ms[0].tasks.find(t=>t.id==='unsafe');t.st='todo';t.policy_label='<svg onload=window.r1Policy=1></svg>';render();})()"
+            "(()=>{const t=DELIVERABLES[0].tracks[0].ms[0].tasks.find(t=>t.id=="
+            "='unsafe');t.st='todo';t.policy_label='<svg onload=window.r1Policy"
+            "=1></svg>';render();})()"
         )
         self.js("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         self.assertIsNone(self.js("window.r1Policy"))
         self.assertTrue(
             self.js(
-                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent.includes('<svg'))"
+                "[...document.querySelectorAll('.tbody dd')].some(d=>d.textContent."
+                "includes('<svg'))"
             )
         )
 
@@ -145,29 +150,39 @@ class PanelJavaScript(unittest.TestCase):
         self.open_panel(*review_case())
         self.assertTrue(
             self.js(
-                "(()=>{const s=document.querySelector('[data-key=\"dl:done\"] summary');return s.textContent.includes('done')&&!s.querySelector('.wide');})()"
+                '(()=>{const s=document.querySelector(\'[data-key="dl:done"] summary'
+                "');return s.textContent.includes('done')&&!s.querySelector('.wide'"
+                ");})()"
             )
         )
         self.assertTrue(
             self.js(
-                "(()=>{const s=document.querySelector('[data-key=\"dl:empty\"] summary');return s.textContent.includes('nothing planned')&&!s.querySelector('.wide');})()"
+                '(()=>{const s=document.querySelector(\'[data-key="dl:empty"] summar'
+                "y');return s.textContent.includes('nothing planned')&&!s.querySele"
+                "ctor('.wide');})()"
             )
         )
         self.assertTrue(
             self.js(
-                "(()=>{const t=document.querySelector('[data-key=\"task:finished\"]');return t.textContent.includes('(recorded)')&&!t.textContent.includes('Commit cut');})()"
+                "(()=>{const t=document.querySelector('[data-key=\"task:finished\"]')"
+                ";return t.textContent.includes('(recorded)')&&!t.textContent.inclu"
+                "des('Commit cut');})()"
             )
         )
         self.assertTrue(self.js("document.querySelector('.runnow .el').classList.contains('over')"))
         self.js('document.querySelector(\'[data-g="policy"][data-v="aggr"]\').click()')
         self.assertEqual(
             self.js(
-                "(()=>{const t=document.querySelector('[data-key=\"task:agent\"]');return [...t.querySelectorAll('dt')].find(d=>d.textContent==='Commit cut').nextElementSibling.textContent;})()"
+                "(()=>{const t=document.querySelector('[data-key=\"task:agent\"]');re"
+                "turn [...t.querySelectorAll('dt')].find(d=>d.textContent==='Commit"
+                " cut').nextElementSibling.textContent;})()"
             ),
             "2 min at aggressive P30",
         )
         self.js(
-            'document.querySelector(\'#reset\').click();document.querySelector(\'[data-g="cap"][data-v="2"]\').click();document.querySelector(\'[data-add="open"][data-v="as"]\').click()'
+            "document.querySelector('#reset').click();document.querySelector('["
+            'data-g="cap"][data-v="2"]\').click();document.querySelector(\'[data-'
+            'add="open"][data-v="as"]\').click()'
         )
         self.assertAlmostEqual(
             self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[1]"),
@@ -175,7 +190,8 @@ class PanelJavaScript(unittest.TestCase):
         )
         self.assertTrue(
             self.js(
-                "document.querySelector('[data-sum=\"process\"]').value.startsWith('Combined estimate')"
+                "document.querySelector('[data-sum=\"process\"]').value.startsWith('C"
+                "ombined estimate')"
             )
         )
         self.assertTrue(
@@ -218,7 +234,8 @@ class PanelJavaScript(unittest.TestCase):
         )
         self.open_panel(plan, rows, dict(clock="24h", forecast_method="reference"), 100)
         self.js(
-            'document.querySelector(\'[data-g="cap"][data-v="2"]\').click();document.querySelector(\'[data-add="open"][data-v="as"]\').click()'
+            'document.querySelector(\'[data-g="cap"][data-v="2"]\').click();docum'
+            'ent.querySelector(\'[data-add="open"][data-v="as"]\').click()'
         )
         self.assertEqual(
             self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[2]"),
@@ -226,16 +243,19 @@ class PanelJavaScript(unittest.TestCase):
         )
         self.assertTrue(
             self.js(
-                "document.querySelector('[data-key=\"task:agent\"]').textContent.includes('Median remaining')"
+                "document.querySelector('[data-key=\"task:agent\"]').textContent.incl"
+                "udes('Median remaining')"
             )
         )
         self.assertTrue(
             self.js(
-                "document.querySelector('[data-key=\"task:agent\"]').textContent.includes('P80 remaining')"
+                "document.querySelector('[data-key=\"task:agent\"]').textContent.incl"
+                "udes('P80 remaining')"
             )
         )
         self.assertFalse(
             self.js(
-                "document.querySelector('[data-key=\"task:later\"]').textContent.includes('Elapsed')"
+                "document.querySelector('[data-key=\"task:later\"]').textContent.incl"
+                "udes('Elapsed')"
             )
         )

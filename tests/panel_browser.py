@@ -1,6 +1,5 @@
 """Small standard-library CDP client for the exported panel's JavaScript tests."""
 
-import base64
 import json
 import os
 import select
@@ -75,36 +74,6 @@ class Browser:
         if "exceptionDetails" in result:
             raise RuntimeError(result["exceptionDetails"])
         return result.get("result", {}).get("value")
-
-    def screenshot(self, path, session, full=True):
-        self.evaluate(
-            "(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished));return true;})()",
-            session,
-        )
-        layout = self.call("Page.getLayoutMetrics", session=session)["cssContentSize"]
-        options = dict(format="png", captureBeyondViewport=full)
-        if full:
-            options["clip"] = dict(
-                x=0, y=0, width=layout["width"], height=layout["height"], scale=1
-            )
-        result = self.call("Page.captureScreenshot", options, session)
-        path.write_bytes(base64.b64decode(result["data"]))
-
-    def tap(self, selector, session):
-        rect = self.evaluate(
-            f"(()=>{{const r=document.querySelector({json.dumps(selector)}).getBoundingClientRect();return {{x:r.x+r.width/2,y:r.y+r.height/2}};}})()",
-            session,
-        )
-        self.call(
-            "Input.dispatchMouseEvent",
-            dict(type="mousePressed", button="left", buttons=1, clickCount=1, **rect),
-            session,
-        )
-        self.call(
-            "Input.dispatchMouseEvent",
-            dict(type="mouseReleased", button="left", buttons=0, clickCount=1, **rect),
-            session,
-        )
 
     def close(self):
         self.call("Browser.close")
