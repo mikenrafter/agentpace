@@ -40,3 +40,22 @@ class PanelFollowups(unittest.TestCase):
                 )
                 self.assertFalse(any(c["k"] == "tail" for c in model["controls"]))
                 self.assertIn('id="panel-data"', page)
+
+    def test_day_limits_keep_days_and_remainders(self):
+        # why: long planning limits should remain readable at and beyond a day.
+        # catches: rendering every day as 24 h or dropping sub-day remainders.
+        plan = dict(tasks=[dict(id="next", type="wait", seconds=10, basis="test")])
+        for seconds, label in ((86399, "23 h 59 min 59 s"), (86400, "1 d"),
+                               (90061, "1 d 1 h 1 min 1 s"), (1209600, "14 d")):
+            result = deliverable.simulate(plan, [], {"running_tail_seconds": seconds}, now=0, draws=100)
+            with patch.object(local_runs, "workq_text", return_value={}):
+                model = panel_model.build(result, plan)
+            self.assertEqual(model["tail_statement"], f"Running tasks are planned to at most {label} more")
+
+    def test_scenario_override_uses_the_documented_limit_spelling(self):
+        # why: the scenario scheduler must not silently ignore the same key the config uses.
+        # catches: reading the obsolete internal tail key instead of running_tail_seconds.
+        task = dict(id="run", type="wait", status="running", track="default")
+        summary = dict(commit=5000, p50=5500, p80=6000, tail_ceiling=7200, policy_cuts={})
+        projection = panel_model.project([task], {"run": summary}, {"running_tail_seconds": 90}, 1)
+        self.assertEqual(projection["run"]["end"], [1.5, 1.5, 1.5])

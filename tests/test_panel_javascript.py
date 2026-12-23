@@ -348,3 +348,20 @@ class PanelJavaScript(unittest.TestCase):
             "Combined estimate. Commit",
             self.js("document.querySelector('[data-sum=\"open\"]').value"),
         )
+
+    def test_trim_only_deliverable_renders_scope_header_and_reply(self):
+        # why: a trim definition must work without any add definitions.
+        # catches: dereferencing absent scope.add or treating a trim-only proposal as planned.
+        plan, rows, config, now = review_case()
+        plan["deliverables"][0]["scope"] = {"trim": {"s": dict(wording="Keep the core", factor=0.5)}}
+        self.open_panel(plan, rows, config, now)
+        self.assertEqual(self.js("document.querySelectorAll('[data-add=\"open\"]').length"), 0)
+        before = self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[1]")
+        self.js("document.querySelector('[data-trim=\"open\"][data-v=\"s\"]').click()")
+        self.assertIn("scope changes", self.js("document.querySelector('#sheetsum').textContent"))
+        self.assertNotIn("as planned", self.js("document.querySelector('#sheetsum').textContent"))
+        self.assertIn("Scope: trim small: Keep the core", self.js("document.querySelector('[data-sum=\"open\"]').value"))
+        self.assertAlmostEqual(self.js("AgentpacePanel.simulate(AgentpacePanel.getState()).out['task.agent'].end[1]"), before / 2)
+        self.js("document.querySelector('[data-g=\"cap\"][data-v=\"2\"]').click()")
+        self.assertIn("Combined estimate", self.js("document.querySelector('#sheetsum').textContent"))
+        self.assertIn("scope changes", self.js("document.querySelector('#sheetsum').textContent"))
