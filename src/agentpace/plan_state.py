@@ -4,7 +4,7 @@ Plan mutations are serialized with a local file lock. ETA snapshots live next
 to their plan; only derived forecast inputs belong in the run rows store.
 """
 from __future__ import annotations
-from agentpace import paths
+from agentpace import paths, task_limits
 
 import copy
 import json
@@ -35,10 +35,12 @@ def transaction(path):
         save(path,plan)
 
 
-def create(path,plan,now=None):
+def create(path,plan,now=None,*,config=None,validate_estimates=True):
     now=time() if now is None else lr.epoch(now)
     if Path(path).exists(): raise ValueError('plan already exists')
     plan=copy.deepcopy(plan); plan.setdefault('id',Path(path).stem); plan.setdefault('cwd',str(Path.cwd())); plan.setdefault('tasks',[])
+    if validate_estimates:
+        for task in plan['tasks']: task_limits.admit(task, config or {})
     plan.update(created_at=now,events=[],forecasts=[],outcomes=[])
     for task in plan['tasks']: task.setdefault('status','todo')
     save(path,plan)
@@ -69,8 +71,9 @@ def update(path,action,task_id,now=None,took=None):
     return result
 
 
-def scope(path,*,added=None,removed=None,reason='',now=None):
+def scope(path,*,added=None,removed=None,reason='',now=None,config=None):
     now=time() if now is None else lr.epoch(now)
+    if added: task_limits.admit(added, config or {})
     problem=notes_problem(added) if added else None
     if problem: raise ValueError(problem)
     with transaction(path) as plan:
@@ -202,26 +205,44 @@ def cmd_plan(args):
     path=Path(args.plan).resolve(); now=lr.epoch(args.at) if args.at else time()
     from agentpace import t3_panels
 
+    config=task_limits.load_config(args.config)
     action=args.plan_action
     publish = action != 'show' and t3_panels.connected()
     prior_events = None
     if publish and action in ('done', 'deliver'):
         with suppress(OSError, ValueError):
             prior_events = len(load(path).get('events', []))
-    if action=='init': result=create(path,load(args.source) if args.source else dict(id=path.stem,cwd=str(Path(args.cwd).resolve()),tasks=[]),now)
+    if action=='init': result=create(path,load(args.source) if args.source else dict(id=path.stem,cwd=str(Path(args.cwd).resolve()),tasks=[]),now,config=config)
     elif action=='add':
         task=json.loads(args.task_json) if args.task_json else dict(id=args.task,type=args.type,depends_on=args.depends_on,
             # Agent defaults apply to agent tasks only; a machine or wait step has no model unless one is given.
             **{k:v for k,v in (('model',args.model or ('sol' if args.type=='agent' else None)),('kind',args.kind or ('implementation' if args.type=='agent' else None))) if v})
         if args.seconds is not None: task.update(seconds=args.seconds,basis=args.basis)
-        result=scope(path,added=task,reason=args.reason,now=now)
+        if args.took is not None and args.seconds is None: task.update(seconds=args.took,basis=args.basis)
+        if args.allow_long is not None: task['allow_long']=args.allow_long
+        result=scope(path,added=task,reason=args.reason,now=now,config=config)
     elif action in ('start','done'): result=update(path,action,args.task,now,took=args.took)
     elif action=='note': result=note(path,args.task,kind=args.kind,text=args.text,saves_s=args.saves_s,now=now)
-    elif action=='scope': result=scope(path,added=json.loads(args.add_json) if args.add_json else None,removed=args.remove,reason=args.reason,now=now)
+    elif action=='scope': result=scope(path,added=json.loads(args.add_json) if args.add_json else None,removed=args.remove,reason=args.reason,now=now,config=config)
     elif action=='deliver': result=deliver(path,now)
     elif action=='sync': result=sync_ledger(path,args.ledger)
     else: result=load(path)
+    warnings=[]
+    if action in ('show','sync'):
+        import argparse
+        from agentpace import deliverable
+        parser=argparse.ArgumentParser(add_help=False)
+        deliverable.eta_arguments(parser)
+        forecast_args=parser.parse_args([str(path),'--config',str(args.config),'--now',str(now)])
+        try:
+            _, forecast, _=deliverable.forecast_eta(forecast_args,sync_ledger=False)
+            warnings=forecast['warnings']
+        except ValueError:
+            warnings=task_limits.warnings(load(path)['tasks'],config,now)
+        if warnings: result=dict(result,warnings=warnings)
     print(json.dumps(result,indent=2) if args.json else f'Plan {path.stem}: {action} recorded. Use agentpace eta {path} --json for the current remainder.')
+    if not args.json:
+        for warning in warnings: print('Warning: '+warning)
     if publish:
         if action == 'sync':
             publish = bool(result['closed'])
@@ -237,12 +258,12 @@ def add_commands(commands):
     root=commands.add_parser('plan',help='agent: update the persistent deliverable plan as work proceeds')
     sub=root.add_subparsers(dest='plan_action',required=True)
     for action in ('init','add','start','done','note','scope','deliver','sync','show'):
-        parser=sub.add_parser(action); parser.add_argument('plan'); parser.add_argument('--json',action='store_true'); parser.add_argument('--at')
+        parser=sub.add_parser(action); parser.add_argument('plan'); parser.add_argument('--json',action='store_true'); parser.add_argument('--at'); parser.add_argument('--config',default=str(Path.home()/'.config/agentpace/config.json'))
         if action=='init': parser.add_argument('--from',dest='source'); parser.add_argument('--cwd',default='.')
         if action in ('add','start','done'): parser.add_argument('task'); parser.add_argument('--took',type=float)
         if action=='note': parser.add_argument('task'); parser.add_argument('--kind',choices=NOTE_KINDS,required=True); parser.add_argument('--text',required=True); parser.add_argument('--saves-s',type=float,help='claimed seconds saved on the ETA; eta checks it against the scheduler')
         if action=='add':
-            parser.add_argument('--task-json'); parser.add_argument('--model'); parser.add_argument('--kind'); parser.add_argument('--type',default='agent',choices=('agent','machine','wait')); parser.add_argument('--seconds',type=float); parser.add_argument('--basis',default=''); parser.add_argument('--depends-on',action='append',default=[]); parser.add_argument('--reason',default='')
+            parser.add_argument('--allow-long',metavar='REASON'); parser.add_argument('--task-json'); parser.add_argument('--model'); parser.add_argument('--kind'); parser.add_argument('--type',default='agent',choices=('agent','machine','wait')); parser.add_argument('--seconds',type=float); parser.add_argument('--basis',default=''); parser.add_argument('--depends-on',action='append',default=[]); parser.add_argument('--reason',default='')
         if action=='scope': parser.add_argument('--add-json'); parser.add_argument('--remove'); parser.add_argument('--reason',required=True)
         if action=='sync': parser.add_argument('--ledger',default=str(paths.vigil_ledger()))
         parser.set_defaults(handler=cmd_plan)

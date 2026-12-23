@@ -273,8 +273,9 @@ def _run(path: Path, now: float) -> None:
             _refresh(path.resolve(), now, state, url, thread, token)
     except TimeoutError:
         _warn("T3 estimate panel update timed out.")
-    except Exception:  # Forecast, export and transport failures are best-effort.
-        _warn("could not update the T3 estimate panel.")
+    except Exception as error:  # Forecast, export and transport failures are best-effort.
+        detail = f"{type(error).__name__}: {error}".replace(token, "[redacted]")
+        _warn(f"could not update the T3 estimate panel: {detail}")
 
 
 if __name__ == "__main__":

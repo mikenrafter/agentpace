@@ -559,6 +559,34 @@ agentpace plan deliver PLAN --json
 agentpace plan show PLAN --json
 ```
 
+Task durations default to a two-hour limit (7200 seconds), defined by
+`DEFAULT_MAX_TASK_SECONDS`. Set `max_task_seconds` to a finite positive number
+in `~/.config/agentpace/config.json` to change it; `plan --config` (after the
+subcommand) and `eta --config` select another configuration file.
+
+`plan init`, `plan add` and `plan scope --add-json` refuse explicit task
+`seconds` above that limit: decompose the task or recalibrate. Exactly the
+limit is accepted. `plan add --took` also sets an estimate when `--seconds`
+is absent. Measured `plan done --took` actuals are never refused for length.
+For an intentional long task, use `plan add --allow-long 'external review window'`
+or a non-empty `allow_long` reason on the task in source/plan JSON. The reason
+is stored with the task. For example:
+
+```text
+agentpace plan add PLAN review-window --type wait --seconds 10800 --basis 'stated review window' --allow-long 'external review window'
+```
+
+`eta`, `plan show`, `plan sync` and the T3 panel warn once per open task whose
+forecast (P50/P80 or commitment cut) or running elapsed time exceeds the limit.
+An allowance does not suppress the warning: it adds `allowed: <reason>`.
+Warnings name the task and say "decompose it or recalibrate"; the panel puts
+them above the estimate. ETA JSON includes `warnings`; show/sync add that key
+when warnings exist. Closed and removed tasks do not warn, and the limit applies
+to individual tasks, not the whole plan. Show/sync use declared durations or
+stored `forecast_s` if a fresh forecast cannot be calculated (for example, no
+local history). Existing long plans can still be read, synced and forecast.
+A running task missing a valid `started_at` produces a task-specific plan error.
+
 `init` accepts `--cwd` without a source file. `add` accepts `--task-json` or task
 flags including `--type`, `--seconds`, `--basis`, and repeated `--depends-on`.
 `scope --add-json` adds a declared task; removal preserves its identity and
@@ -592,6 +620,8 @@ fallback. Outside a Git checkout, agentpace writes beside the plan if it is
 inside the plan's workspace or research folder, and uses the agentpace state
 directory otherwise.
 
+Background forecast/export failures print the exception class and message on
+stderr with the T3 token redacted. Panel updates remain best-effort.
 If a panel update fails, agentpace prints the HTTP status and the error code
 when T3 provides one, such as `HTTP 422 panel.html-path`.
 

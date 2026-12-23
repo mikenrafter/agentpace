@@ -271,6 +271,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
     from time import time
     from agentpace import run_forecast as rf, machine_timings as mt
     from agentpace import research
+    from agentpace import task_limits
     rows=research.deduplicate(rows)
     if draws < 100:
         raise ValueError('draws must be at least 100')
@@ -319,7 +320,7 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
         if needs_owner:
             name, cut, source = base_name, base_cut, 'configured policy; requested increase needs owner'
         status = task.get('status', 'todo')
-        elapsed = max(0, now-lr.epoch(task['started_at'])) if status == 'running' else 0
+        elapsed = task_limits.elapsed(task, now)
         typ = task.get('type', 'agent')
         support = None; extrapolated = False; task_context = None; support_source = 'empirical-reference'; separate_risks = None
         if status in ('done','removed'):
@@ -399,7 +400,8 @@ def simulate(plan, rows, config, *, draws=4000, keep=(), no_defer=(), timings=()
             unbounded.append(summary['id'])
             summary['research_history']=research.history(rows)
             summary['warning']=research.warning(summary['research_history'])
-    return dict(reliable=not unbounded,unbounded_tasks=unbounded,commit_is_actionable=not unbounded,eta_status='illustrative-unbounded-research' if unbounded else 'modelled',commit=commit,p50=p50,p80=p80,experimental=any(t['support_source']=='interpolated-quantiles' for t in summaries),total_p50=elapsed_plan+p50,total_p80=elapsed_plan+p80,elapsed_s=elapsed_plan,actual_work_s=actual_work,tasks=summaries,tradeoffs=tradeoffs,available_spend=available,schedule=planned,speedups=faster,agent_cap=cap,deadline_met=None if unbounded or not plan.get('target_s') else commit<=plan['target_s'],dependence='shared residual rank across remaining tasks',what_would_change_it=['scope changes','running-task tail support','machine host/contention','owner-authorized policy changes'])
+    warnings=task_limits.warnings(tasks,config,now,summaries)
+    return dict(warnings=warnings,reliable=not unbounded,unbounded_tasks=unbounded,commit_is_actionable=not unbounded,eta_status='illustrative-unbounded-research' if unbounded else 'modelled',commit=commit,p50=p50,p80=p80,experimental=any(t['support_source']=='interpolated-quantiles' for t in summaries),total_p50=elapsed_plan+p50,total_p80=elapsed_plan+p80,elapsed_s=elapsed_plan,actual_work_s=actual_work,tasks=summaries,tradeoffs=tradeoffs,available_spend=available,schedule=planned,speedups=faster,agent_cap=cap,deadline_met=None if unbounded or not plan.get('target_s') else commit<=plan['target_s'],dependence='shared residual rank across remaining tasks',what_would_change_it=['scope changes','running-task tail support','machine host/contention','owner-authorized policy changes'])
 
 
 def forecast_eta(args, *, sync_ledger=True, plan=None):
@@ -465,7 +467,7 @@ def cmd_eta(args):
     if 'events' not in plan:
         # Legacy ad-hoc plans are upgraded before their first issued ETA.
         if not plan_path.with_name(plan_path.stem+'.state.json').exists():
-            ps.create(plan_path.with_name(plan_path.stem+'.state.json'),plan)
+            ps.create(plan_path.with_name(plan_path.stem+'.state.json'),plan,validate_estimates=False)
         plan_path=plan_path.with_name(plan_path.stem+'.state.json')
     issued=ps.issue(plan_path,result,now=args.now,owner_grant=grant_record,snapshot=plan)
     result['issued_id']=issued['id']
@@ -475,6 +477,7 @@ def cmd_eta(args):
     else:
         if not result['reliable']: print('Low-confidence plan: research tasks are unbounded; totals below are illustrative, not a commitment.')
         print(f"{plan.get('deliverable', 'Deliverable')} ETA: commit {result['commit']/60:.1f} min | P50 {result['p50']/60:.1f} min | slip P80 {result['p80']/60:.1f} min")
+        for warning in result['warnings']: print('Warning: '+warning)
         for task in result['tasks']:
             print(f"  {task['id']}: {task['appetite']} P{task['quantile']*100:g} ({task['source']}), cut {task['commit']:.0f}s")
         for entry in result['tradeoffs']:

@@ -57,8 +57,9 @@ def _hero(result: Mapping[str, Any], plan: Mapping[str, Any], finished: int, ope
     elif result.get("deadline_met") is True:
         notes.append("Commit meets the target.")
     banner = "" if result.get("reliable", True) else f'<p class="banner">{esc(LOW_CONFIDENCE)}</p>'
+    warnings = ''.join(f'<p class="banner">{esc(warning)}</p>' for warning in result.get('warnings', []))
     return (
-        '<header class="card" data-role="summary">'
+        warnings + '<header class="card" data-role="summary">'
         f"<h1>{esc(plan.get('deliverable', 'Deliverable'))}</h1>"
         '<div class="figures">'
         f"{_figure('Commit', result['commit'], lead=True)}{_figure('Median', result['p50'])}{_figure('Slip (P80)', result['p80'])}"
