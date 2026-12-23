@@ -169,6 +169,31 @@ class PanelJavaScript(unittest.TestCase):
                 "des('Commit cut');})()"
             )
         )
+        self.assertTrue(
+            self.js(
+                "[...document.querySelectorAll('.badge.long')]"
+                ".some(b=>b.textContent==='over 1 h at P80')"
+            )
+        )
+        self.assertTrue(
+            self.js(
+                '[...document.querySelectorAll(\'[data-trim="open"]'
+                '[data-v="none"] .what\')]'
+                ".some(x=>x.textContent==='The original scope wording')"
+            )
+        )
+        self.assertTrue(
+            self.js(
+                'document.querySelector(\'[data-g="cap"][data-v="1"]\')'
+                ".textContent.includes('1 (now)')"
+            )
+        )
+        self.assertFalse(
+            self.js(
+                "document.querySelector('[data-key=\"task:finished\"] .tbody')"
+                ".textContent.includes('(median)')"
+            )
+        )
         self.assertTrue(self.js("document.querySelector('.runnow .el').classList.contains('over')"))
         self.js('document.querySelector(\'[data-g="policy"][data-v="aggr"]\').click()')
         self.assertEqual(
@@ -200,6 +225,17 @@ class PanelJavaScript(unittest.TestCase):
         self.assertTrue(
             self.js(
                 "document.querySelector('#runnow h1').textContent.includes('Combined estimate')"
+            )
+        )
+
+        self.js(
+            "document.querySelector('#reset').click();"
+            "document.querySelectorAll('.dsec').forEach(d=>d.open=true)"
+        )
+        self.assertTrue(
+            self.js(
+                "[...document.querySelectorAll('.track .tri .c:first-child')]"
+                ".every(c=>c.scrollWidth<=c.clientWidth)"
             )
         )
 
