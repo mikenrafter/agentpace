@@ -557,7 +557,9 @@ class Estimate(Home):
                 shown = json.loads(out)
                 self.assertEqual(shown["idle_cap"], expected)
                 self.assertEqual(list(shown)[-1], "idle_cap")
-                self.assertEqual(set(shown) - {"idle_cap"}, set(est.PlanRange.__dataclass_fields__))
+                self.assertEqual(
+                    set(shown) - {"idle_cap", "own_runs"}, set(est.PlanRange.__dataclass_fields__)
+                )
 
     def test_a_store_of_published_rows_reads_as_900_s(self):
         schema.write_rows(self.store, published_rows())
@@ -759,6 +761,28 @@ class Score(Home):
         cap = clock.store_cap(self.store, published_rows())
         self.assertEqual((cap.state, cap.seconds), (clock.PUBLISHED, 900))
         self.assertIsNone(clock.session_note(cap, "runs.jsonl"))
+
+    def test_a_session_score_on_a_store_of_published_rows_prints_no_note(self):
+        # A published session that began in or after the forecast's week. Its batch is keyed by
+        # another secret, so no cache in this home can hold its start: only the lookup is stood in.
+        completed = [r for r in published_rows(None) if r["outcome"] == "completed"]
+        sessions: dict[str, list[schema.Row]] = {}
+        for item in completed:
+            sessions.setdefault(item["batch"], []).append(item)
+        batch, rows = next(
+            (key, group)
+            for key, group in sessions.items()
+            if len(group) >= 2 and min(r["week"] for r in group) >= "2026-W45"
+        )
+        schema.write_rows(self.store, rows)
+        self.assertEqual(clock.store_cap(self.store).state, clock.PUBLISHED)
+        with mock.patch.object(cli, "_first_cached_start", return_value=ISSUED_EPOCH + 60):
+            code, out, err = self.run_cli("score", self.id, "--session", batch)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("(that session's span on its own clock", out)
+        (score,) = forecasts.read(paths.forecasts_file()).scores
+        self.assertEqual((score["session"], score["verified"]), (batch, True))
+        self.assertFalse(self.note.exists())
 
     def test_an_attested_actual_reads_no_store(self):
         write_store(self.store, self.rows(), idle_cap_s=600)

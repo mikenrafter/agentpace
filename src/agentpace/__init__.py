@@ -1,3 +1,3 @@
 """agentpace: real run times for coding agents, as P50/P80/P90 ranges."""
 
-__version__ = "0.13.1"
+__version__ = "0.19.3"

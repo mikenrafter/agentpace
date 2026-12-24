@@ -96,7 +96,7 @@ class EstimateCommand(unittest.TestCase):
         line = next(line for line in out.splitlines() if line.startswith("Human part"))
         self.assertIn("review, testing, decisions, waiting between agent turns", line)
         self.assertIn("not measured. No allowance for it is added to the total above.", line)
-        self.assertIn("do not derive it from the agent time", line)
+        self.assertIn("do not derive it from the plan total", line)
         self.assertNotRegex(line, r"\d")
 
     def test_plan_can_come_from_stdin(self):
@@ -117,6 +117,40 @@ class EstimateCommand(unittest.TestCase):
         code, _, err = self.run_cli("estimate", str(self.plan), "--data", str(self.data))
         self.assertEqual(code, 2)
         self.assertNotIn("CANARY", err)
+
+    def test_a_plan_saved_by_windows_powershell_is_read(self):
+        # `>` in Windows PowerShell writes UTF-16, or UTF-8 with a byte-order mark.
+        common = ("--data", str(self.data), "--draws", "500")
+        # The id is not ASCII, so reading stdin in the locale's encoding would garble it.
+        text = '{"tasks": [{"id": "é", "kind": "docs"}]}'
+        self.plan.write_text(text, encoding="utf-8")
+        _, want, _ = self.run_cli("estimate", str(self.plan), *common)
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            with self.subTest(encoding=encoding):
+                self.plan.write_bytes(text.encode(encoding))
+                self.assertEqual(self.run_cli("estimate", str(self.plan), *common), (0, want, ""))
+                out, err = io.StringIO(), io.StringIO()
+                stdin = io.TextIOWrapper(io.BytesIO(text.encode(encoding)), encoding="cp1252")
+                with (
+                    mock.patch("sys.stdin", stdin),
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    code = cli.main(["estimate", "-", *common])
+                self.assertEqual((code, out.getvalue(), err.getvalue()), (0, want, ""))
+
+    def test_a_plan_in_another_encoding_is_a_clean_error(self):
+        self.plan.write_bytes('{"tasks": [{"id": "é CANARY", "kind": "docs"}]}'.encode("cp1252"))
+        self.assertEqual(
+            self.run_cli("estimate", str(self.plan), "--data", str(self.data)),
+            (2, "", "agentpace: the plan is not UTF-8 text\n"),
+        )
+
+    def test_a_plan_nested_past_the_recursion_limit_is_a_clean_error(self):
+        # How deep a file Python reads depends on the interpreter, so the parser is made to stop.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            refused = self.run_cli("estimate", str(self.plan), "--data", str(self.data))
+        self.assertEqual(refused, (2, "", "agentpace: the plan is not valid JSON\n"))
 
     def test_missing_data_path_is_a_clean_error(self):
         code, _, err = self.run_cli("estimate", str(self.plan), "--data", str(self.root / "x"))
@@ -311,8 +345,8 @@ class ClockWording(unittest.TestCase):
         self.assertEqual(
             render.human_text(HumanPart()),
             "Human part (review, testing, decisions, waiting between agent turns): not measured. "
-            "No allowance for it is added to the total above. State it separately; do not derive "
-            "it from the agent time.",
+            "No allowance for it is added to the total above. State the human part separately; do "
+            "not derive it from the plan total.",
         )
 
     def test_the_measured_human_line_says_short_waits_sit_inside_the_clock(self):
@@ -322,7 +356,7 @@ class ClockWording(unittest.TestCase):
             "your history, local. Waiting on you per human turn: P50 60 s, P80 2 min, P90 3 min "
             "(4 gaps, 2 sessions); elapsed time, not effort. No allowance for it is added to the "
             "total above, and up to the idle cap such waits already sit inside the session clock, "
-            "so do not add them to it. Do not derive it from the agent time.",
+            "so do not add them to it. Do not derive the human part from the plan total.",
         )
 
     def test_the_ledger_summary_names_session_spans(self):
@@ -334,8 +368,29 @@ class ClockWording(unittest.TestCase):
             "each gap up to the idle cap), or figures you attested, as given.",
         )
 
+    def test_the_unscored_list_sits_above_the_closing_line(self):
+        summary = forecasts.Summary(0, 0, None, None, 0, None, None)
+        plain = render.ledger_summary_text(summary).splitlines()
+        record = {"id": "3f9c21ab", "issued_at": "2026-12-06T10:00:00Z", "p80": 26_640.0}
+        for unscored, listing in (
+            ([], ["Not yet scored: none."]),
+            ([record], ["Not yet scored: 1 forecast.", "  3f9c21ab, issued 2026-12-06, P80 7.4 h"]),
+        ):
+            with self.subTest(listing=listing):
+                lines = render.ledger_summary_text(summary, unscored).splitlines()
+                self.assertEqual(lines, plain[:-1] + listing + plain[-1:])
+
+    def test_the_ledger_summary_never_prints_a_pooled_rate(self):
+        summary = forecasts.Summary(5, 1, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 5, 0.6, 2.0)
+        text = render.ledger_summary_text(summary)
+        self.assertNotIn("%", text)
+        self.assertNotIn("pinball", text)
+        self.assertIn("Verified by your sessions: not enough scored forecasts (n = 0,", text)
+
     def test_no_output_carries_a_banned_phrase(self):
-        summary = forecasts.Summary(5, 1, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 0, None, None)
+        rated = forecasts.Rates(5, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 5, 0.6, 2.0)
+        few = forecasts.Rates(1, quotes=1)
+        summary = forecasts.Summary(6, 1, None, None, 6, None, None, rated, few)
         texts = [render.ledger_summary_text(summary)]
         for human in (HumanPart(), MEASURED):
             for quoted in (None, "3 months"):

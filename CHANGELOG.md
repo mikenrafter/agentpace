@@ -2,7 +2,267 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.3 - 2026-12-19
+
+### Fixed
+
+- **A plan file saved by Windows PowerShell is read.** Its `>` writes UTF-16, or UTF-8 with a byte-order mark, and `estimate` and `compare` refused both, so the documented `agentpace convert task-master tasks.json --kind feature > plan.json` made a plan that `agentpace estimate plan.json` would not read there. Plans on stdin and the task file `convert` reads are covered too.
+- A plan on stdin is read as UTF-8 or UTF-16, as a file is, and no longer in the locale's encoding, which on Windows could garble a task id that is not ASCII. A plan piped in another encoding, such as Windows-1252 with an accented letter, was read before and is now refused with `the plan is not UTF-8 text`.
+- A plan nested too deep to parse exits 2 with `the plan is not valid JSON`, and no longer with a traceback. One in another encoding says `the plan is not UTF-8 text`.
+
+### Changed
+
+- **A new hero image in the README and on the site,** `docs/assets/hero.svg`. The stopwatch's dial now shows what agentpace prints, a range marked P50, P80 and P90, beside a guess that asks "3 weeks?". Those are its only words. It carries no measured value, so it still cannot hold an unchecked figure. It is a vector image and follows the browser's light or dark setting, as the charts do. `docs/assets/hero.webp` stays, because the PyPI pages of versions up to 0.19.2 load it from `main`.
+- The package description says that agentpace publishes how often it is wrong, and "agent skills", because there are four. The repository's About text is the same text.
+- The link preview card, `docs/assets/social-preview.png`, shows the same drawing as the new hero.
+- The pilot runs to 2027-01-31, not 2027-01-02. Nobody had signed up by 2026-12-19, and the two weeks left were holiday weeks. The date moves once, and the result is reported with every sign-up and every dropout counted.
+
+No published number moved.
+
+## 0.19.2 - 2026-12-19
+
+### Added
+
+- Data: 358 rows from the maintainer, late 2026-W49 and 2026-W50, in `data/runs/4546788e7930eccd-2026-W49-2026-W50.jsonl`: 52 from W49 and 306 from W50, all Claude Code subagent runs, under the same contributor, so the dataset is still one person's. They come from 26 new sessions and from later runs of 1 session already published (19 rows, in 2026-W49). 356 completed, 1 failed and 1 has an unknown outcome. The file holds no Codex turn: every Codex turn of W50 still on disk here ran in a temporary folder, and this machine's Codex history starts 2026-12-12, so earlier turns of that week cannot be read.
+  - **Withheld: 138 sessions, 211 rows,** by two filters named before any outcome was read, and left out with `share --drop-session`. None of these sessions appears anywhere in `data/runs`.
+    - Sessions run in a temporary folder, 0.13.2's filter: 82 sessions, 82 rows. One is the W48 session 0.13.2 withheld; 34 are from W50 (9 Claude Code, 25 Codex); 47 also began after W50 closed.
+    - Sessions begun after W50 closed: 103 sessions, 176 rows, the 47 above included. The week they began in was still open.
+  - **Published keys.** Of the 410 published sessions, 45 still have transcripts on disk, and each reproduces every one of its published keys. The other 365 are no longer on disk, so nothing is re-derived from them.
+  - **Not in yet:** the runs from W46 to W50 made on the maintainer's second machine. They follow as late rows in a later data change.
+  - **Numbers that moved.** The shipped method stays `shrunk`. The time split's selection figures (weeks up to 2026-W45) are unchanged, because no new row belongs to a session that began in them: the winner, the whole-session and single-task coverage and losses, the baselines' gaps, and the plan widths. Every README claim that changed, from 0.19.1:
+    - completed runs 5,028 to 5,384; sessions 410 to 436; the last week 2026-W49 to 2026-W50; the three largest sessions 36% to 34% of runs. Half finished within 2 min, now 3 min (138 s to 154 s); one in ten took more than 22 min, now 26 min.
+    - not completed: claude-code 26 of 4,826 to 28 of 5,184, still 0.5%; codex unchanged. Failures with tool activity, 5 to 6 runs, median 23 to 25 min; unknown outcome with tool activity, 20 to 21 runs, median 15 to 12 min. Counting every run that did not complete as longer than any completed run moves claude-code's one-in-ten mark from 26 to 27 min, before from 22 to 24 min.
+    - **the locked holdout:** 44 whole sessions to 67. The P50 covered 75%, now 78%; the P80 and the P90 100%, now 99% each. A single task's P80 covered 82.7% (CI 77.0% to 87.9%), now 82.4% (CI 77.1% to 87.4%); week by week 71% to 90%, now 71% to 88%.
+    - places where a baseline won, 19 to 17.
+    - the project split: the largest project holds 137 of 272 held-out sessions, now 137 of 298; P80 coverage 84.0% to 83.4%.
+    - whole sessions with projects held out: 115 sessions to 138, across the same number of projects, 14; P80 87% (CI 81% to 93%) to 87% (CI 81% to 92%); P90 94% (CI 90% to 97%) to 95% (CI 91% to 98%); the interval for a sum of medians' pinball minus agentpace's +2279 to +20930, now +7541 to +20270.
+    - the example estimate: total P50 unchanged at 1.7 h, P80 4.0 h to 3.8 h, P90 6.2 h to 5.9 h. The Opus feature cell grew from 408 to 502 runs: `schema`, `api` and `ui` 23 min at P50, now 24; 62 min (`ui` 63) at P80, now 61; 1.7 h (`ui` 1.8 h) at P90, now 1.7 h. `docs` 66 s to 67 s, 5 min unchanged, 12 to 11 min. `review` is unchanged at 3, 8 and 13 min, its cell 1876 to 1943 runs. Criticality is unchanged. Effective parallelism at cap 3, 0.93 from 46 sessions to 0.94 from 51; throughput set the total in 73% of simulations, now 75%; runs 5028 to 5384, not completed 65 to 67, claude-code 5 failed and 21 unknown to 6 and 22; the `Rows:` line ends at 2026-W50.
+    - the quoted example: total P50 3.3 h to 3.4 h, P80 7.6 h to 7.2 h, P90 11.5 h to 11.0 h. `schema` and `api` 23 min, 62 min, 1.7 h to 24 min, 61 min, 1.7 h; `importer` 23 min, 63 min, 1.8 h to 24 min, 61 min, 1.7 h; `settings-ui` 23 min, 62 min, 1.8 h to 24 min, 62 min, 1.7 h; `tests` 42 min, 2.1 h, 3.7 h to 42 min, 2.0 h, 3.5 h; `review` unchanged. Criticality: `importer` 42% to 41%, `api` 58% to 59%, `settings-ui` 24% to 26%, `tests` 76% to 74%. The critical path is the same, longest in 42% of simulations, now 41%; throughput set the total in 74%, now 77%; effective parallelism, the cells and the counts as above.
+    - the portable prompt's table (n; P50, P80, P90; minutes unless marked): all kinds 5,028 to 5,384, 2, 10, 22 to 3, 12, 26. `feature` x `normal`: pooled 1,869 to 1,968, 60 s, 7, 29 to 64 s, 11, 34; `claude-sonnet-5-5` 1,459 to 1,464, P80 88 s to 89 s; `claude-opus-5-5` 408 to 502, 24, 60, 76 to 25, 57, 73. `other` x `low`: pooled 77 to 95, P90 15 to 17; `claude-sonnet-5-5` 54 to 68, 4, 11, 14 to 4, 9, 13; `claude-haiku-5-5` 10 to 11 (too few runs). `other` x `normal`: pooled 660 to 780, 9, 29, 50 to 10, 31, 52; `claude-opus-5-5` 223 to 274, 21, 54, 86 to 24, 55, 80; `claude-sonnet-5-5` 114 to 153, 3, 12, 16 to 3, 9, 15; `claude-fable-5-2` 40 to 70, 17, 37, 86 to 16, 26, 42. `review` x `low`: pooled 2,394 to 2,513, 3, 7, 14 to 3, 8, 15; `claude-opus-5-5` 1,876 to 1,943, P80 5 to 6; `claude-sonnet-5-5` 197 to 198, unchanged at 3, 12, 19; `claude-fable-5-2` 55 to 106, 20, 32, 42 to 11, 24, 34. The other rows are unchanged.
+    - the site and the range chart: 5,093 runs in 410 sessions, now 5,451 in 436. The chart's ranges: `feature` 60 s, 7 min, 29 min to 64 s, 11 min, 34 min; `review` 3, 7, 14 min to 3, 8, 15; `other` 8, 26, 45 min to 9, 28, 47.
+  - **In the report only** (`docs/backtest.md`), the locked holdout for single tasks, each session counting equally: P90 coverage 92.9% (CI 87.8% to 96.2%) to 90.0% (CI 85.0% to 94.2%), and pinball 914 (CI 766 to 1066) to 1091 (CI 892 to 1359); every baseline is still worse at the 95% level. 2026-W49 gains 4 sessions (14 to 18), its per-session P80 coverage 90% to 88%; 2026-W50 is new, with 22 sessions and 82% (CI 69% to 92%). Whole sessions there: pinball 17460 to 15250, MAPE 89% to 78%. On the project split without its largest project, the lowest candidate was `shrunk` (952) and is now `backoff` (1011), with `weighted` at 1016 and `shrunk` at 1019; that split does not choose the method. The report's project, harness, per-harness holdout, log-scale, calibration and token tables, and the site's range for each kind and model, are regenerated and moved too.
+  - **Tokens, the first forward week.** 2026-W50 is the first week that was not yet public when the token definition was fixed (2026-12-12, inside that week). With it and the late W49 rows, the locked holdout's P80 coverage per run, each session counting equally, goes from 79.5% (CI 73.2% to 84.9%) to 74.5% (CI 68.3% to 80.5%), and the P90 from 94.9% (CI 92.3% to 97.3%) to 90.3% (CI 85.7% to 94.0%). Whole sessions' P80 goes from 91% (CI 82% to 98%) to 85% (CI 76% to 93%).
+- DESIGN section 3 records the reader versions on the day these rows were read, `claude --version` and `codex --version`, and the count of unparsed lines.
+
+### Changed
+
+- **The `tokens` description now says what each reader counts.** Checked against Codex's source (`openai/codex@ef5c0178`), Codex's `input_tokens` includes cached input, which the Codex reader does not subtract; the Claude Code reader leaves cache reads and writes out. `schema/run.schema.json` and DESIGN section 2 now say so, give each of the five readers' rule for cached input, and say that counts from different harnesses do not compare. The token line in `docs/backtest.md` gives the Claude Code and Codex rules and cites the source. This wording changes no reader, row or number.
+- The `model-offset-v1` report (`experiments/model_offset/report.*`) is regenerated on this data. Its decision: awaiting the first qualifying data change, because its first gate, G0, is not met (4 of 10 affected Claude Code sessions, 7 of 50 affected rows). Gate G1, the challenger's pinball against `shrunk`, passed before and now fails: its interval was -19 to -4 and is -8 to +16, and on affected sessions it was -51 to -24 and is -45 to +292. Nothing ships from it in this release.
+- Tests: the check that data values appear only inside claim markers masks the README's fixed-rounds label, "Fixed 3 minutes per round", because the median run now prints as "3 min". The value is still found anywhere else outside a marker.
+
+## 0.19.1 - 2026-12-13
+
+### Added
+
+- **`agentpace-hooks`, a second, opt-in plugin in this repository's marketplace.** Installing it is the opt-in and removing it the opt-out: nothing runs for someone who installs only `agentpace`. It holds two Claude Code hooks, a README and no skill.
+  - After each subagent stops (`SubagentStop`), it runs `agentpace ingest --hook`, the same hook `/pace-log` shows as a snippet to paste. Use the plugin or the snippet, not both, or the ingest runs twice.
+  - When a plan is up for approval (`PreToolUse` on `ExitPlanMode`), it runs `agentpace plan-hint; exit 0`. An agentpace older than 0.19.0 answers `plan-hint` with exit 2, and exit 2 from a `PreToolUse` hook blocks the tool call, so the `; exit 0` makes the hook exit 0 with an older or missing CLI: the note is missing and the plan approval goes on. It holds in sh, Git Bash and PowerShell; `|| exit 0` exits 1 in PowerShell.
+
+  Both hooks run the `agentpace` CLI from your PATH, which the plugin does not install; `plan-hint` needs 0.19.0 or later. The plugin sends nothing. Its README says what each hook runs, reads, writes and sends, and how to remove it.
+- Tests: the marketplace lists two entries, the first unchanged; the plugin folder holds its README and `hooks/hooks.json` only; the `SubagentStop` block equals the `/pace-log` snippet; both commands parse with the CLI's own parser; and in sh the guarded command exits 0 with an older or missing CLI.
+
+### Changed
+
+- README, landed on `main` after 0.19.0 with no release: `plan-hint` joins the command table; "Reading the output" gains the block of your own runs; the `claims` row says it rewrites, and only checks with `--check`; the `convert` row says subtask lists are counted; the `--record` row names `remaining`; the Development line names where each range is computed.
+
+The `agentpace` plugin, its marketplace entry and `skills/README.md` are unchanged, and `skills/` changes only the version in its `plugin.json`, so "No hook, MCP server or script ships in this plugin" stays true for it. After a real install, recorded in DESIGN section 8, the repository README names `agentpace-hooks` with its install line, and the plugin's README gains an install section. No command, output or `--json` key changed. No published number moved.
+
+## 0.19.0 - 2026-12-13
+
+This release carries many items in one version, where recent releases carried one each: they were built on parallel branches, which cannot each own a version number. Each branch keeps its own merge commit in the history.
+
+### Changed
+
+- **`estimate` prints a `Rows:` line.** It sits after the `Not completed` line and gives the ISO weeks of the completed runs the range was learned from, then the latest week holding a completed run of each model the plan names: `Rows: completed runs from 2026-W40 to 2026-W49. Latest week by model in this plan: claude-opus-5-5 2026-W49.` A model with no completed run reads `<model> none`, and a plan that names no model ends after the first sentence. It gives weeks, never an age, so the same rows print the same line on any day. Each side of `compare` prints it too. The README's two example outputs gain it, and its "Reading the output" list gains a `Rows:` bullet.
+- **`estimate` can print your own runs beside the seed's.** Without `--data` or `--example`, when your local store holds runs the bundled seed lacks and you have at least one completed run in a cell the plan names, a block above `Warnings:` gives, for each such cell, the median of your completed runs and of the seed's. Yours and the seed's each show a median from 30 runs; below that, that side reads `n=<runs>, too few to show (need 30)`. A run counts as the seed's when its key is in the seed, so a published run you relabeled locally is still the seed's, counted under your labels. Each side of `compare` shows it too. It is display only: no ratio, no adjusted range, and `--record` keeps nothing of it. Per-user calibration stays deferred.
+- **`--json` gains keys.** `rows_first_week`, `rows_last_week` and `model_last_week` always, and `own_runs` only when that block is shown, all before `human`. Each side of `compare --json` carries them too. No key was removed or renamed.
+- **A plan's `model` is read as its public family.** A dated, dotted, upper-case or provider-prefixed id, such as `claude-opus-5-5-20261001`, `claude-opus-5.5` or `anthropic/claude-opus-5-5`, is looked up as `claude-opus-5-5`, the family the rows store. One warning names each task read that way: `model read as its public family for <task> (<family>): rows store the family, so a dated, dotted or provider-prefixed id is looked up under it.` A string with no known family is looked up as written, as before, never as `other`. So a plan that writes such an id can get another range, cell column and warnings than in 0.18.0, because its tasks now draw from the family's cell. The rule sits at the plan boundary, like the 0.12.0 risk rule: `fit`, `locate` and the backtest are unchanged. `compare` treats a plan written with a dated id and the same plan written with the family as the same tasks.
+- **`estimate --record` also stores `totals`**: the 1st to 99th percentiles of the simulated plan totals, to 0.1 s, for `remaining` to cut. Forecasts recorded earlier keep their ids and still score; `remaining` refuses them.
+- **Two flag abbreviations changed on `estimate`.** `--t` no longer stands for `--turns`: it is ambiguous now that `--tokens` exists, and exits 2. `--tu` still means `--turns`. `--pr` now stands for `--prs`; it was refused before. Write flags in full.
+- **The backtest report's week-by-week table gains a column**: a 95% session-bootstrap interval on each week's per-session P80 coverage, from a random stream of its own per week. Every other cell of the table is unchanged.
+
+A script that reads `estimate` output by line position needs the new layout: the `Rows:` line, the block of your own runs, and, with the new flags, the token lines and the pull-request block after the warnings.
+
+### Added
+
+- **`agentpace remaining ID (--session REF | --elapsed DURATION)`** cuts a recorded forecast at the time already elapsed. With `--session`, the time elapsed is the span so far, on its own clock, of a session you name, proven to have started after the forecast as `score` proves it; with `--elapsed`, it is your own figure, such as `"2h"` or `"45 min"`. It prints the forecast, the time elapsed, whether it is past each of P50, P80 and P90, and the time remaining at each, with the share of the forecast's simulations that ran longer than the time elapsed. The time remaining at a level can exceed the forecast's own figure at that level. It fits nothing, draws nothing, records nothing and has no backtest of its own, and the time elapsed never reaches `estimate`, a recorded forecast, a score, the backtest or a published number. It exits 2 for a forecast with no `totals`, for a plan of one task, and on `score`'s session refusals, two of which end in words of their own for `remaining`.
+- **`agentpace convert task-master FILE --kind KIND`** prints a task-master `tasks.json` as an agentpace plan on stdout, with `--kind-map ID=KIND`, `--model`, `--agent-cap` and `--tag` (default `master`). It reads each task's `id`, `dependencies` and `status` and counts `subtasks`; titles and every other field stay unread. Tasks marked `done` or `cancelled` are left out with the links to them, and stderr says how many. Both the tagged layout and the older untagged one are read. `--kind` is required: no kind is guessed from a title. It writes nothing. `estimate` still reads one plan format.
+- **`agentpace plan-hint`** prints the note for a Claude Code `PreToolUse` hook on `ExitPlanMode`: one hook object whose note asks for the measured P50, P80 and P90 of the plan total in place of a human-team timeline. It reads nothing, stdin included, writes nothing, prints no number, holds no `permissionDecision`, so the approval goes on as it would, and always exits 0, even with extra arguments or with stdin or stdout closed. No hook file or plugin ships in this release, so nothing runs it unless you add such a hook yourself.
+- **`estimate --tokens`** prints the plan's token range after the plan's output: P50, P80 and P90 of input plus output tokens to two significant figures, the completed runs and weeks the token fit learned from, and where the backtest report scores it. Tokens are a second target from the same pre-run fields; they never predict a duration, and they are not a cost or a share of any usage window. No range prints, and one line says why, when a task's thin or unseen cell leans on runs from harnesses whose readers count cached input differently (the line names those tasks), or when fewer than 10 completed runs recorded tokens. `--json` gains `tokens`, and `tokens_withheld_for` when the range is withheld, only with the flag. Output without the flag is unchanged; `--record`, `compare`, `score` and `remaining` hold no tokens.
+- **`estimate --prs FILE`** reads your merged pull requests from a file you exported with your own `gh pr list --state merged --json createdAt,mergedAt,author,headRefName,reviews`, and prints their pickup, review and opened-to-merge waits as P50, P80 and P90 in calendar time, each from 30 pull requests. The block prints after the plan's output, and after the token lines when `--tokens` is also given. `--agent-branch PREFIX` and `--agent-author LOGIN`, repeatable, split them by a rule you give. agentpace runs no program and reaches no network for it. Five fields are read; logins are compared, never printed, stored or put in `--json`. Nothing is added to, multiplied into or taken from the total. `--json` gains `prs`, its last key, only with the flag; `--record`, `compare`, `score` and `remaining` are unchanged.
+- **The backtest report gains three sections**, each descriptive: it never chooses a method and is not counted under "Where agentpace loses".
+  - "Loss on the log scale": pinball loss on the log of the duration at 0.5, 0.8 and 0.9 and summed, and skill against the global median, one minus a method's loss over the global median's, for `shrunk` and the baselines, in both weightings, on the selection folds and the locked holdout.
+  - "Calibration across the range": for `shrunk`, the PIT in ten bins and coverage at 0.1 to 0.9 and 0.95; for each baseline, which gives one number for every quantile, its coverage at that number; and P80 coverage by decile of the actual duration for all of them, labelled as conditioned on the outcome. It draws no new random number.
+  - "Tokens": the token range scored per run and per whole session against the global median, in both weightings, with session-bootstrap intervals, on the selection folds and the locked holdout. Its definition was fixed before any token forecast was scored and was not changed after the result was seen. The weeks up to 2026-W49 were public when it was fixed, so later weeks are its forward test. It says how each harness's reader counts tokens, with the median run per harness.
+- README: the Limitations bullet on failed runs gains a generated bound for the mark one run in ten exceeds, per harness, from counts alone (claim `p90_bound`). `estimate` prints nothing new for it and no forecast moves. The command table gains `convert`, `remaining`, `estimate <plan> --tokens` and `estimate <plan> --prs prs.json`.
+- DESIGN section 9 cites AgentTime, a benchmark of agents estimating their own runtime, and says why its numbers and these do not compare; section 12 lists it among the sources. Section 11 has the ruling for this round.
+
+New published values, all generated: the bound, `claude-code from 22 min to 24 min; codex has no such mark, because more than one run in ten did not complete`. On the locked holdout the token range's P50, P80 and P90 covered 28.5%, 79.5% and 94.9% of held-out runs with each session counting equally, and 18%, 91% and 100% of 44 whole sessions; on the selection folds, 37.0%, 58.0% and 73.4%, and 41%, 53% and 75% of 64 whole sessions. The median run holds 6,242 tokens for claude-code and 1,454,000 for codex. On the log scale `shrunk`'s summed skill against the global median, each session counting equally, is 0.56 on the selection folds and 0.68 on the locked holdout.
+
+For a plan that names its models by family, or names none, `estimate`'s range, its other lines and every key it printed before are unchanged, and so are the method, `fit`, `locate`, the five methods and their random streams: each new draw uses a stream of its own. `docs/backtest.json` gains keys only. Every claim the README carried in 0.18.0 holds the same value, and the example outputs gain only the `Rows:` line. `docs/cli.md` has the reference, and DESIGN section 11 the ruling. No published number moved.
+
+## 0.18.0 - 2026-12-07
+
+### Added
+
+- **`agentpace compare A B` shows two plans side by side, on the same data.** The rows are fitted once and each plan is simulated with the same seed and draws, so each side is exactly what `agentpace estimate` prints for that plan: its total on the session clock, idle-cap line, human part line, task rows and warnings. Below them a table gives the P50, P80 and P90 of both totals, the difference, B minus A, and both `agent_cap` values. It takes `--data`, `--method`, `--use-risk`, `--draws`, `--seed` and `--json`. The sides are named by position, `Plan A` and `Plan B`; no file path is printed.
+- One line per side says what its parallelism was learned from: `agent_cap N: effective parallelism X, from S sessions`. When the two caps differ, one sentence says what the gap rests on. With the same tasks, that is the recorded sessions each cap reads; or nothing, when both caps read the same sessions and the totals match; or the cap's own limit, when the lower cap limits one of those sessions. When the tasks differ too, it says the gap does not show what the caps alone change.
+- When the plan with the larger cap has the longer total, `compare` names the rows and says this does not show that more agents slow the same work. On this release's seed, `examples/plan.json` is longer at cap 5 than at cap 4: the recorded groups are kept from falling in their median only.
+- The last line is fixed: `The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.`
+- `compare --json` prints `{"a": {...}, "b": {...}}`, each side the object `estimate --json` prints, with `idle_cap` when it is shown. The table and its sentences are text only.
+- `docs/pilot.md`: an optional step to compare two plans before recording the one you choose. The README's command table lists `compare`.
+
+`compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`, and reads no plan from stdin. A plan `estimate` would refuse exits 2 with the side named, before anything is printed. `estimate`, its output and `--json`, the method and every published number are unchanged. `docs/cli.md` has the reference, and DESIGN section 11 the ruling.
+
+## 0.17.1 - 2026-12-06
+
+### Changed
+
+- The estimating skills (`agentpace`, `/pace-estimate`) walk the cycle: record, work, score. When you ask, they record the forecast with `estimate --record`, with `--plan-name` only for a name you gave and `--revises` for a forecast it replaces. After the work they score it with `score <id> --session <ref>` on the session you name, never one they pick, or with `score <id> --actual` on your own timed figure, never one they worked out. They relay the lines `score` prints, a refusal included, and never compute a rate. No frontmatter changed.
+- `docs/cli.md`, under The idle cap: what happens to a default store started at another cap. The hook adds nothing to it and says nothing, an ingest by hand at the default is refused, and `score --session` is refused for want of a cached start unless a default-cap ingest of that session also ran, into any file. It gives the steps back to one store at the default cap.
+- `docs/pilot.md`: a cycle records with `--plan-name`, records a changed plan with `--revises`, and finds the forecast with `agentpace score`. Both flags need 0.15.0 or later.
+
+### Added
+
+- `docs/skill-smoke.md`: prompt 9, the cycle in five turns of one session, and a rule that no other prompt may record. The record gains the rows of 2026-12-06. Prompts 1, 3, 5, 6, 7 and 9 passed the first run.
+- Tests: a full cycle (record, ingest, score, summary) through the CLI in a scratch home, on a synthetic Claude Code history and on a synthetic Codex rollout, with the real start lookup; and a session score on a store of published rows, which prints no idle-cap note.
+
+No command, output, `--json` key or published number changed.
+
+## 0.17.0 - 2026-12-06
+
+### Changed
+
+- **`agentpace score` with no id rates verified and attested forecasts apart.** A forecast scored from a session (`--session`) is verified; one whose actual you gave (`--actual`) is attested. Each group gets its own line, with its own within-range rates and mean pinball loss, shown only once that group has 5 scored forecasts; until then the line gives its count and how many more are needed. No pooled rate is printed: 5 scored forecasts split 4 and 1 show no rate, where 0.16.0 rated them together.
+- The latest score of each forecast is taken first and the forecasts are split after that, so scoring a forecast again can move it to the other group.
+- The quoted-timeline comparison is split the same way: one line per group that holds a scored forecast with a parseable quote, rated only from 5 of them. The lines begin `Quoted timelines against actuals verified by your sessions` and `Quoted timelines against actuals attested by you`; the quote itself stays unverified.
+- **The summary's lines changed.** `Actual within: P50 ...` is now `Verified by your sessions, n = 5: actual within P50 ...` or `Attested by you, n = 5: actual within P50 ...`. `Not enough scored forecasts (n = 2, need 5).` is now one line per group, such as `Attested by you: not enough scored forecasts (n = 2, need 5), so 3 more are needed.` Both group lines always print, so the summary is at least one line longer. A script that matches the old lines, or reads this output by line position, needs the new layout.
+
+### Fixed
+
+- A score record with no `verified` key counts as attested. Before, `agentpace score` with no id stopped on it with an error. agentpace has never written such a record; a hand-edited ledger could hold one.
+
+The first line, the `Not yet scored` list and the closing line are unchanged, and so are `score ID`, the ledger file, `estimate`, `--json` and every published number. These rates are your own: they stay local and never enter the README. `docs/cli.md`, `docs/pilot.md` and DESIGN section 11 describe the split.
+
+## 0.16.0 - 2026-12-06
+
+### Added
+
+- `score <id> --session <ref>` takes a session with one completed run, such as a single Codex turn, when the forecast's plan has exactly one task. The run's duration is compared with that task's row (agent run time), not the plan total: the total also carries the throughput learned from sessions of 2 or more runs, while one run's span is just its duration. The output says so: its first line reads `Forecast <id>, its one task (agent run time):` and gives the task's row, and the `Actual:` line names the one completed run. A quote, when one was recorded, is compared with the task's P50.
+- Such a score is recorded with `"basis": "task"`. A score without the key was compared with the plan total, as every earlier score was. `agentpace score` with no id reads each score on its basis.
+
+### Changed
+
+- The refusal for a session with too few completed runs has new words. With none: "that session has no completed local runs; run `agentpace ingest`". With one, against a plan of more than one task: "that session has fewer than 2 completed local runs, and only a plan of one task scores against one run; run `agentpace ingest`, or use --actual to attest it". A one-task forecast that holds no task row is refused too. A script that matches the old line needs the new ones.
+- A score whose `basis` is anything but `task` is skipped and counted with the damaged lines, never guessed at. agentpace writes no other.
+- The pilot guide says one run scores from 0.16.0. The guide and the report form now ask for the P50, P80 and P90 on the `Forecast` line that `score` printed, and for what they were compared with: the plan total, or one task.
+
+The session is still one you name, and it still scores only when its cached start shows it began after the forecast; a refusal leaves the ledger unchanged. `--actual` still compares with the plan total. A session of 2 or more completed runs scores as before, and an existing ledger reads as before. agentpace 0.15.1 and earlier read a `"basis": "task"` score against the plan total, so read such a ledger with 0.16.0 or later. `estimate` output, `--json` and every published number are unchanged.
+
+## 0.15.1 - 2026-12-06
+
+### Added
+
+- The `skills/` folder is a plugin that Anthropic's plugin directory can take: `skills/.claude-plugin/plugin.json`, an icon, and `skills/README.md`, which says what the skills run, read, write and send. The four skills are unchanged.
+- A `directory` branch marks the latest release, for the directory to follow.
+
+The plugin is not listed yet; README and skills name that route once it is live. `npx skills add` and the marketplace install work as before. No command, output or published number changed.
+
+## 0.15.0 - 2026-12-06
+
+### Added
+
+- `estimate --record --plan-name NAME` stores your own name for the plan with the forecast, as `plan_name`: one line of at most 80 characters, never taken from the plan's file name. `--revises ID` stores the id of the recorded forecast this one revises, as `revises`. A revision is a new forecast; the original stays as it was. Both need `--record`. A bad name, an id no recorded forecast has, either flag without `--record`, or `--plan` exits 2 before anything is printed, with the ledger unchanged.
+- `agentpace score` with no id lists the forecasts not yet scored, above its closing line: id, issue date (UTC), P80, and the plan name and revised forecast when recorded. It prints `Not yet scored: none.` when nothing waits. A script that reads this output by line position needs the new layout.
+
+### Changed
+
+- `--rev` and `--revi` no longer stand for `--review-capacity`, now that `--revises` exists. Write the flag in full.
+
+### Fixed
+
+- A record appended to a ledger whose last line lacks its newline starts on its own line, and is no longer joined to that line.
+
+The plan name stays in the local ledger; `share` never reads it. The pilot guide and report form now list plan names among what not to paste. A forecast recorded without the new flags has the same fields as before. `estimate` output, `--json` and every published number are unchanged.
+
+## 0.14.2 - 2026-12-06
+
+### Added
+
+- A pilot kit, to test the forecasts on other people's work. `docs/pilot.md` gives the steps: setup in three commands for one harness, then two cycles in two ISO weeks by 2027-01-02, each a recorded forecast, the work and the actual (`score --session`, or `score --actual` when the session cannot be scored). When attesting, time from the first agent start to the last agent finish, a pause longer than 15 minutes counting as 15 minutes: the session clock at its 900 s idle cap. The human part is reported apart, as the tester's own figure.
+- An issue form, "Pilot report": version, harness, setup time, each cycle's forecast against its actual and whether that came from `--session` or `--actual`, the planning decision the range changed or "none", friction, and whether the tester stopped. Stopping and "it did not help" are results.
+- README and CONTRIBUTING point to the pilot; sign-up is issue #68.
+
+agentpace sends nothing: the report is a public issue the tester writes. No command, output or published number changed.
+
+## 0.14.1 - 2026-12-06
+
+### Added
+
+- README: the Limitations bullet on failed runs gains a generated table (claim `incomplete_breakdown`) that splits each harness's not-completed runs four ways: failed or unknown outcome, each with no tool call or with tool activity. Each group shows its runs and its shortest, median and longest duration; an empty group shows 0 runs and `-`. It says how runs ended, never why. The groups add up to `not_completed_by_harness`; tests check that, and `claims --check` covers the table.
+  - Today: claude-code: failed 0 zero-tool, 5 with tools (3 min, 23 min, 38 min); unknown 1 zero-tool (3 s), 20 with tools (4 s, 15 min, 77 min). codex: failed 10 zero-tool (3 s, 4 s, 6 s), 27 with tools (43 s, 9 min, 2.0 h); unknown 0 zero-tool, 2 with tools (4 min, 4 min, 5 min).
+  - No forecast, estimate output, `--json` key, row or backtest number changes.
+
+## 0.14.0 - 2026-12-06
+
+### Changed
+
+- **`agentpace estimate` prints a new human part line.** It ends "State the human part separately; do not derive it from the plan total." in place of "State it separately; do not derive it from the agent time." The measured form, printed by `estimate` and `score` after `agentpace turns`, ends "Do not derive the human part from the plan total." The total is on the session clock, so "the agent time" misnamed it. A script that matches the old line needs the new one. The first line, every number and `--json` are unchanged.
+- The estimating skills (`agentpace`, `/pace-estimate`) never say the human part is "not included", "left out" or "excluded", and never tell the user to add it to the total: waits shorter than the idle cap already sit inside the session clock. They call the per-task rows agent run time. The `/pace-estimate` description says "ranges for the plan total on the session clock"; no other frontmatter changed.
+- The portable prompt's step 7 says "from that total". README and `docs/cli.md` say "measured agent runs" and "never converted", no longer "converted into agent time".
+- The report and DESIGN section 6 no longer call the time-split whole-session test "the forward test of plan totals". Its sessions come from the weeks that chose the method; the forward test is the locked holdout. Both now say what a time fold trains on: sessions that began in earlier weeks, each with every run it made later, so a fold can train on runs dated after its test week, as first happened in 0.13.2. `docs/backtest.md` is regenerated: two sentences change, no number.
+
+### Added
+
+- `docs/skill-smoke.md`: three meanings gate prompts 1, 3, 5, 6 and 7, and the record gains the 13 rows of 2026-12-06. Seven of eight passed the first run. Prompt 1 failed: under a correct block it said to treat the human part "as a separate amount on top". The wording was amended once at the review and the five gated prompts ran again: all five passed. The failed row stays.
+
+No published number moved, and `docs/backtest.json` is unchanged.
+
+## 0.13.3 - 2026-12-06
+
+### Added
+
+- README: the locked holdout's result beside its status, in seven generated claims. On 44 whole sessions from 2026-W46 to 2026-W49 the P80 covered 100% and the P90 100%; a single task's P80 covered 82.7% (CI 77.0% to 87.9%), and week by week it ran from 71% to 90%.
+  - **Fixed before any number was seen:** that sentence and "This is the forward test.", word for word, five claims.
+  - **Added after they were seen:** one sentence, two claims. Both whole-session figures came out above target, which is a miss on the cautious side, so the README prints the P50's coverage, 75%, and the typical P90 to P50 ratio, 3.3x (2.7x on the selection weeks).
+  - The whole-session figures carry no interval: the report holds none, and with every session inside its P80 a session bootstrap would print 100% to 100%.
+  - The 44 are the sessions with 5 or more completed runs. The single-task and weekly figures cover all 51 Claude Code sessions of those weeks, 1,199 runs.
+
+### Changed
+
+- README: the time-split whole-session test is no longer called "the forward test of plan totals". It scores the weeks that chose the method; the forward test is the locked holdout. The report and DESIGN section 6 keep the old name until 0.14.0.
+- No published number moves. `backtest.py`, `docs/backtest.json` and `docs/backtest.md` are unchanged.
+
+## 0.13.2 - 2026-12-06
+
+### Added
+
+- Data: 1,663 rows from the maintainer, late 2026-W45 to 2026-W49, in `data/runs/4546788e7930eccd-2026-W45-2026-W49.jsonl`: 1,607 Claude Code subagent runs and 56 Codex turns, under the same contributor, so the dataset is still one person's. They come from 117 new sessions (61 Claude Code, 56 Codex) and from later runs of 4 sessions already published (312 rows, in 2026-W45 and W46). The Codex turns are all from 2026-W48 and W49; Codex history on disk starts 2026-11-28.
+  - **Withheld: 1 session, 1 row.** The maintainer's tooling sessions were chosen by a filter named before any outcome was read: Codex rollouts whose working folder is a temporary folder, or which ran as `codex exec` in this repository; Claude Code subagent runs in a project whose folder is a temporary folder. One session matched, a Claude Code session run from a temporary folder on 2026-11-23, and it is left out with `share --drop-session`. Its batch appears nowhere in `data/runs`, so its 1 row is withheld and none stays. The three Codex rollouts of the maintainer's own tooling on 2026-11-07, image runs for the hero illustration, are no longer on disk, so nothing from them is in this file. The 0.6.0 file cannot hold them: it was committed at 20:15 that day (`8a3899b`) and has not changed since, and those runs came after it, for the illustration committed at 20:58 (`9c5544c`). As a second check, none of the nine maintainer scratch folders on record hashes to a published project.
+  - **Published keys.** Of the 293 published sessions, 6 still have transcripts on disk, and each reproduces every one of its published keys, so none is withheld. 4 of them gained later runs, which are in this file. The other 287 are no longer on disk, so nothing is re-derived from them.
+  - **Numbers that moved.** The shipped method stays `shrunk`, by the tie rule: `weighted` has the lowest selection loss, 975.6 against 981.2, inside the interval (-17.2 to +27.0). The frozen-method fixture and the pin test are unchanged. Every README claim that changed, from 0.13.1:
+    - completed runs 3,383 to 5,028; sessions 293 to 410; projects 21 to 35; the last week 2026-W45 to 2026-W49; the largest project 67% to 70% of runs; the three largest sessions 45% to 36%; one run in ten took more than 20 min, now 22 min. Half still finish within 2 min.
+    - not completed, by harness: claude-code 13 of 3,219 (0.4%) to 26 of 4,826 (0.5%); codex 34 of 211 (16.1%) to 39 of 267 (14.6%).
+    - **the locked holdout:** "not enough data (no weeks after 2026-W45 yet)" to "ok", with 44 sessions of 5 or more completed runs after 2026-W45, where 20 are needed. Its results are printed in `docs/backtest.md` under "Locked holdout" from this release; the README states them in 0.13.3, in a sentence fixed before they were seen.
+    - The selection-period figures move for two reasons, both from the rule that a session belongs to the week of its first run (DESIGN section 6). Sessions from late 2026-W45 join the W45 fold. And a session that began in 2026-W44 gained 284 runs in 2026-W46: they are scored in the W44 fold (1,645 to 1,929 runs) and they train the W45 fold, the first time a selection fold trains on runs dated after its test week. Leaving them out of that training changes neither the lowest candidate, the tie nor the shipped method. Selection losses: global 1276 to 1167, kind 1496 to 1372, backoff 1364 to 1258, shrunk 1047 to 981.2, weighted 1044 to 975.6.
+    - whole sessions 56 to 64; P50 coverage 59% (CI 45% to 71%) to 58% (CI 45% to 69%), P80 80% (CI 70% to 91%) to 81% (CI 70% to 91%), P90 91% (CI 84% to 98%) to 91% (CI 83% to 97%); pinball 19720 (CI 13260 to 28000) to 19210 (CI 12930 to 27060), against a sum of medians' 37990 to 36450; plan MAPE 249% to 224%, the sum of medians' 85% to 86%.
+    - single tasks: P80 coverage per session 77.7% (CI 71.4% to 83.8%) to 80.7% (CI 75.0% to 86.2%), per run 88.8% to 89.8%; MdAPE 78% to 76%; pinball 1047 (CI 831 to 1316) to 981 (CI 802 to 1197); MAPE 494% to 436%, against the global median's 234% to 216%.
+    - baselines' pinball: fixed rounds 1308 to 1194, its gap +75 to +467 now +36 to +410; global median 1719 to 1628, +373 to +991 now +380 to +948; the human-time guess 7569 to 7326, +5725 to +7439 now +5576 to +7241.
+    - week by week, per run, 60% to 94% now 78% to 94% (per session unchanged, 66% to 86%). In 2026-W45, the last selection week: per session 66%, now 86%; per run 60%, now 80%; sessions 8, now 18.
+    - places where a baseline won, 21 to 19.
+    - the project split: the largest project, a Codex one, holds 137 of 212 held-out sessions, now 137 of 272; P80 coverage 88.9% to 84.0%.
+    - whole sessions with projects held out: 63 sessions across 11 projects to 115 across 14; P80 87% (CI 79% to 95%) to 87% (CI 81% to 93%); P90 95% (CI 89% to 100%) to 94% (CI 90% to 97%); the interval for a sum of medians' pinball minus agentpace's -7019 to +27430, now +2279 to +20930, wholly above zero for the first time; the check stays retrospective and never chooses the method.
+    - the example estimate: total P50 2.4 h to 1.7 h, P80 5.9 h to 4.0 h, P90 9.0 h to 6.2 h. The Opus feature cell grew from 205 to 408 runs: `schema` 30 min, 85 min, 2.5 h to 23 min, 62 min, 1.7 h; `api` 30 min, 87 min, 2.5 h to 23 min, 62 min, 1.7 h; `ui` 30 min, 86 min, 2.6 h to 23 min, 63 min, 1.8 h. `docs` 72 s, 6 min, 13 min to 66 s, 5 min, 12 min, its fallback cell `docs` x `normal` 21 to 22 runs, all `claude-sonnet-5-5`. `review` is unchanged at 3, 8 and 13 min, its cell 1255 to 1876 runs. Criticality is unchanged. Effective parallelism at cap 3, 0.90 from 29 sessions to 0.93 from 46; throughput set the total in 76% of simulations, now 73%; runs 3383 to 5028, not completed 47 to 65; claude-code 3 failed and 10 unknown to 5 and 21, codex 33 and 1 to 37 and 2.
+    - the quoted example: total P50 4.3 h to 3.3 h, P80 10.3 h to 7.6 h, P90 15.7 h to 11.5 h. `schema` as above; `importer` 30 min, 86 min, 2.6 h to 23 min, 63 min, 1.8 h, criticality 40% to 42%; `api` 30 min, 87 min, 2.5 h to 23 min, 62 min, 1.7 h, 60% to 58%; `settings-ui` 31 min, 86 min, 2.5 h to 23 min, 62 min, 1.8 h, 32% to 24%; `tests` 38 min, 2.1 h, 3.8 h to 42 min, 2.1 h, 3.7 h, 68% to 76%, its cell n 2 to 3 (effective n 2.0 to 3.0); `review` unchanged, its cell 1255 to 1876 runs. The critical path is the same, longest in 40% of simulations, now 42%; effective parallelism as above; throughput set the total in 78%, now 74%; the run and not-completed counts as above.
+    - the portable prompt's table (n; P50, P80, P90; minutes unless marked): all kinds 3,383 to 5,028, P80 8 to 10, P90 20 to 22. `docs` x `normal`, pooled and `claude-sonnet-5-5`, 21 to 22 each (too few runs). `feature` x `normal`: pooled 1,353 to 1,869, 56 s, 3, 24 to 60 s, 7, 29; `claude-sonnet-5-5` 1,148 to 1,459, 50 s, 2, 2 to 49 s, 88 s, 2; `claude-opus-5-5` 205 to 408, 33, 66, 87 to 24, 60, 76. `other` x `low`: pooled 48 to 77, 4, 13, 20 to 4, 10, 15; `claude-sonnet-5-5` 29 to 54, now 4, 11, 14 (too few runs before); `claude-opus-5-5` 12 to 13 (too few runs); new `claude-haiku-5-5` 10 (too few runs). `other` x `normal`: pooled 397 to 660, 9, 26, 44 to 9, 29, 50; `claude-opus-5-5` 95 to 223, 24, 63, 83 to 21, 54, 86; `gpt-6.1-sol` 157 to 160, unchanged at 9, 18, 26; `claude-sonnet-5-5` 78 to 114, 5, 15, 21 to 3, 12, 16; `claude-fable-5-1` 46 to 54, 11, 32, 41 to 10, 31, 42; new `claude-fable-5-2` 40, 17, 37, 86; new `gpt-6.2-sol` 31, 3, 4, 6; `gpt-6-astra` 16 to 17 and new `gpt-6.2-astra` 12 (too few runs). `review` x `low`: pooled 1,560 to 2,394, 2, 6, 12 to 3, 7, 14; `claude-opus-5-5` 1,255 to 1,876, 2, 5, 8 to 2, 5, 10; `claude-fable-5-1` 198 to 266, 7, 15, 22 to 6, 13, 20; `claude-sonnet-5-5` 107 to 197, unchanged at 3, 12, 19; new `claude-fable-5-2` 55, 20, 32, 42.
+    - the site: 3,430 runs in 293 sessions, now 5,093 runs in 410 sessions.
+    - Unchanged: the winner, the median run, the per-session weekly range, the plan width (2.7x) and the portable prompt's 2.0x, the plan MdAPE (67%), the sum of medians' P80 coverage (5%), the four selection weeks, the first week (2026-W40), and one contributor.
+
+### Changed
+
+- README: "In the latest week" reads "In the last of those weeks", because weeks after 2026-W45 now exist and that figure stays pinned to the last selection week.
+- The `model-offset-v1` report (`experiments/model_offset/report.*`) is regenerated on this data. Its decision: awaiting the first qualifying data change, because its first gate, enough affected Claude Code sessions and rows, is not met. Nothing ships from it in this release.
+- Tests: the check that data values appear only inside claim markers masks the README's target cells (50%, 80% and 90%, and "target 80%"), because the last selection week's per-run P80 coverage is now exactly 80%. The value is still found anywhere else outside a marker.
 
 ### Added
 

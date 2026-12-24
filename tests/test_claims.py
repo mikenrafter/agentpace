@@ -1,4 +1,5 @@
 import contextlib
+import copy
 import io
 import json
 import re
@@ -78,9 +79,14 @@ class Published(unittest.TestCase):
         # `project_top_harness` is a harness name such as "codex", which the README also uses
         # as an ordinary word, for example `--source codex`. It is not a number from the data.
         words = {"project_top_harness"}
+        # The README prints the targets 50%, 80% and 90% in its tables. Those cells are masked,
+        # so a claim whose value equals a target (the last selection week's per-run P80 coverage
+        # can be exactly 80%) is still found anywhere else outside a marker. The label of the
+        # fixed-rounds baseline, a constant, is masked the same way: the median run can be 3 min.
+        targets = re.compile(r"\| (?:50|80|90)% \|| \(target 80%\)|\| Fixed 3 minutes per round \|")
         for document in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
             text = (REPO / document).read_text(encoding="utf-8")
-            unmarked = claims._MARKER.sub("", text)
+            unmarked = targets.sub("", claims._MARKER.sub("", text))
             for name, value in self.known.items():
                 if name in words or len(value) < 3:
                     continue
@@ -210,7 +216,7 @@ class QuoteExample(unittest.TestCase):
     def test_the_prose_never_compares_the_two(self):
         prose = claims._MARKER.sub("", self.section)
         self.assertNotRegex(prose, r"(?i)faster|slower|ratio|\d\s*x\b|times (as|faster)")
-        for phrase in ("calendar time, as quoted", "measured agent time", "human part"):
+        for phrase in ("calendar time, as quoted", "measured agent runs", "human part"):
             self.assertIn(phrase, prose)
 
     def test_the_quote_plan_has_about_six_tasks_and_is_not_bundled(self):
@@ -288,6 +294,84 @@ class NotCompletedByHarness(unittest.TestCase):
                 self.assertNotRegex(unmarked, rf"(?<![\d.]){re.escape(share)}")
 
 
+def _breakdown_cells(table: str) -> dict[tuple[str, str], list[str]]:
+    """The body rows of a generated not-completed breakdown, keyed by harness and group."""
+    cells = {}
+    for line in table.strip().splitlines()[2:]:
+        harness, group, *rest = (part.strip() for part in line.strip().strip("|").split("|"))
+        cells[(harness, group)] = rest
+    return cells
+
+
+FAILED_GROUPS = ("zero-tool failures", "failures with tool activity")
+UNKNOWN_GROUPS = ("unknown outcome, zero-tool", "unknown outcome, with tool activity")
+
+
+class IncompleteBreakdown(unittest.TestCase):
+    """The not-completed runs split by outcome and tool activity, descriptive and never a cause."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.rows = schema.read_dataset([paths.seed_dir()])
+        cls.value = claims.values(
+            cls.rows, json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
+        )["incomplete_breakdown"]
+
+    def test_the_groups_add_up_to_each_harness_not_completed_total(self):
+        cells = _breakdown_cells(self.value)
+        summary = est.outcome_summary(self.rows).by_harness
+        self.assertTrue(summary)
+        for harness in summary:
+            with self.subTest(harness=harness.harness):
+                failed = sum(int(cells[(harness.harness, g)][0]) for g in FAILED_GROUPS)
+                unknown = sum(int(cells[(harness.harness, g)][0]) for g in UNKNOWN_GROUPS)
+                self.assertEqual(failed, harness.failed)
+                self.assertEqual(unknown, harness.unknown)
+        self.assertEqual(len(cells), 4 * len(summary))
+
+    def test_each_group_gets_its_count_and_min_median_max(self):
+        rows = [
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=5),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=3),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=4),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=4, duration_s=600),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=9, duration_s=1200),
+            synthetic.row(harness="codex", outcome="unknown", tool_calls=2, duration_s=60),
+            synthetic.row(harness="codex", outcome="completed", tool_calls=0, duration_s=7),
+            synthetic.row(harness="codex", outcome="completed", tool_calls=3, duration_s=9000),
+        ]
+        cells = _breakdown_cells(claims._incomplete_breakdown(rows))
+        self.assertEqual(cells[("codex", "zero-tool failures")], ["3", "3 s", "4 s", "5 s"])
+        self.assertEqual(
+            cells[("codex", "failures with tool activity")], ["2", "10 min", "15 min", "20 min"]
+        )
+        self.assertEqual(
+            cells[("codex", "unknown outcome, with tool activity")], ["1", "60 s", "60 s", "60 s"]
+        )
+
+    def test_an_empty_group_shows_no_runs_and_no_durations(self):
+        rows = [
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=5),
+            synthetic.row(harness="claude-code", outcome="completed"),
+        ]
+        cells = _breakdown_cells(claims._incomplete_breakdown(rows))
+        self.assertEqual(cells[("codex", "unknown outcome, zero-tool")], ["0", "-", "-", "-"])
+        for group in (*FAILED_GROUPS, *UNKNOWN_GROUPS):
+            self.assertEqual(cells[("claude-code", group)], ["0", "-", "-", "-"], group)
+        self.assertEqual(_breakdown_cells(claims._incomplete_breakdown([])), {})
+
+    def test_the_failed_runs_bullet_carries_the_marker_and_no_cause(self):
+        lines = self.readme.splitlines()
+        bullet = "- **Failed runs are under-counted.**"
+        at = next(i for i, line in enumerate(lines) if line.startswith(bullet))
+        self.assertIn("not a diagnosis", lines[at])
+        self.assertNotIn("provider", lines[at])
+        self.assertEqual(lines[at + 1], "  <!-- claim:incomplete_breakdown -->")
+        # The figures sit in the table; the sentence after the counts holds none.
+        self.assertNotRegex(lines[at].rsplit("<!-- /claim -->", 1)[1], r"\d")
+
+
 PROJECT_PLAN_CLAIMS = (
     "project_plan_sessions",
     "project_plan_projects",
@@ -358,8 +442,123 @@ class ProjectPlans(unittest.TestCase):
         self.assertNotIn("one contributor", bullet)
         self.assertIn("never chooses the method", bullet)
         self.assertIn("docs/backtest.md#whole-sessions-projects-held-out-oracle-structure", bullet)
-        self.assertIn("This is the forward test of plan totals.", self.readme)
+        self.assertNotIn("forward test of plan totals", self.readme)
         self.assertNotIn("This is the only direct test of plan totals.", self.readme)
+
+
+LOCKED_CLAIMS = (
+    "locked_sessions",
+    "locked_plan_p50",
+    "locked_plan_p80",
+    "locked_plan_p90",
+    "locked_plan_width",
+    "locked_task_p80",
+    "locked_weekly_p80",
+)
+
+# The forward test's sentence, fixed word for word, with each claim shown by its name.
+FORWARD_TEST = (
+    "On {locked_sessions} whole sessions from those weeks the P80 covered {locked_plan_p80} "
+    "and the P90 {locked_plan_p90}; a single task's P80 covered {locked_task_p80}, and week by "
+    "week it ran from {locked_weekly_p80}. This is the forward test. Coverage above target is "
+    "also a miss, on the cautious side: on those sessions the P50 covered {locked_plan_p50}, "
+    "and the P90 was typically {locked_plan_width} the P50."
+)
+
+
+class LockedHoldout(unittest.TestCase):
+    """The forward test reaches the README only through claims read from the locked holdout."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = schema.read_dataset([paths.seed_dir()])
+        cls.report = json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
+        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+
+    def known(self, locked, locked_weeks=()):
+        found = copy.deepcopy(self.report)
+        found["locked"] = locked
+        by_week = [w for w in found["splits"]["time"]["by_week"] if w["period"] != "locked"]
+        found["splits"]["time"]["by_week"] = by_week + list(locked_weeks)
+        return claims.values(self.rows, found)
+
+    def test_values_follow_the_report(self):
+        # Not today's values, so a claim that stopped reading the report would fail here.
+        winner = self.report["selection"]["winner"]
+        locked = {
+            "status": "ok",
+            "qualifying_sessions": 23,
+            "plans": {
+                "agentpace": {
+                    "coverage50": 52.17,
+                    "coverage80": 78.26,
+                    "coverage90": 91.3,
+                    "width": 2.84,
+                }
+            },
+            "tracks": {"pre-run": {winner: {"session": {"coverage80": 76.54}}}},
+            "intervals": {"coverage80": [70.12, 83.98]},
+        }
+        weeks = [
+            {"week": "2027-W01", "period": "locked", "coverage80_session": 64.4},
+            {"week": "2027-W02", "period": "locked", "coverage80_session": 93.6},
+        ]
+        known = self.known(locked, weeks)
+        self.assertEqual(
+            [known[name] for name in LOCKED_CLAIMS],
+            ["23", "52%", "78%", "91%", "2.8x", "76.5% (CI 70.1% to 84.0%)", "64% to 94%"],
+        )
+        # The selection weeks still set the headline spread.
+        self.assertEqual(known["weekly_p80"], claims.values(self.rows, self.report)["weekly_p80"])
+
+    def test_values_match_the_published_report(self):
+        locked = self.report["locked"]
+        self.assertEqual(locked["status"], "ok")
+        winner = self.report["selection"]["winner"]
+        ours = locked["tracks"]["pre-run"][winner]["session"]
+        weeks = [
+            w["coverage80_session"]
+            for w in self.report["splits"]["time"]["by_week"]
+            if w["period"] == "locked"
+        ]
+        known = claims.values(self.rows, self.report)
+        self.assertEqual(known["locked_sessions"], str(locked["qualifying_sessions"]))
+        plan = locked["plans"]["agentpace"]
+        self.assertEqual(known["locked_plan_p50"], f"{plan['coverage50']:.0f}%")
+        self.assertEqual(known["locked_plan_p80"], f"{plan['coverage80']:.0f}%")
+        self.assertEqual(known["locked_plan_p90"], f"{plan['coverage90']:.0f}%")
+        self.assertEqual(known["locked_plan_width"], f"{plan['width']:.1f}x")
+        low, high = locked["intervals"]["coverage80"]
+        self.assertEqual(
+            known["locked_task_p80"],
+            f"{ours['coverage80']:.1f}% (CI {low:.1f}% to {high:.1f}%)",
+        )
+        self.assertEqual(known["locked_weekly_p80"], f"{min(weeks):.0f}% to {max(weeks):.0f}%")
+
+    def test_not_available_unless_it_ran(self):
+        locked = {
+            "status": "not enough data (12 of 20 sessions with 5+ runs)",
+            "folds": ["2027-W01"],
+            "min_sessions": 20,
+            "qualifying_sessions": 12,
+        }
+        weeks = [{"week": "2027-W01", "period": "locked", "coverage80_session": 50.0}]
+        known = self.known(locked, weeks)
+        self.assertEqual(known["locked_status"], locked["status"])
+        for name in LOCKED_CLAIMS:
+            with self.subTest(name=name):
+                self.assertEqual(known[name], "not available")
+
+    def test_the_readme_carries_the_markers_after_the_status(self):
+        paragraph = next(
+            line for line in self.readme.splitlines() if "<!-- claim:locked_status -->" in line
+        )
+        after = paragraph[paragraph.index("<!-- claim:locked_status -->") :]
+        for name in LOCKED_CLAIMS:
+            self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
+            self.assertIn(f"<!-- claim:{name} -->", after)
+        named = claims._MARKER.sub(lambda match: "{" + match.group(1) + "}", paragraph)
+        self.assertIn(f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval below", named)
 
 
 if __name__ == "__main__":

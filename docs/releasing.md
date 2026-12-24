@@ -6,7 +6,7 @@ This is the maintainer's runbook. agentpace is on PyPI since 0.9.2: every instal
 
 1. Each change lands as one small pull request, merged with a merge commit once the full local checks pass: the tests, `ruff`, `mypy`, `agentpace validate`, and `backtest`, `site` and `claims` with `--check`.
 2. The release carries a `CHANGELOG.md` entry headed `## X.Y.Z - YYYY-MM-DD`, in Keep a Changelog sections. It lists every published number that moved, or ends with `No published number moved.`
-3. The version goes in two places: `__version__` in `src/agentpace/__init__.py`, and `version` and `date-released` in `CITATION.cff`. A test fails when the two versions differ.
+3. The version goes in three places: `__version__` in `src/agentpace/__init__.py`, `version` and `date-released` in `CITATION.cff`, and `version` in `skills/.claude-plugin/plugin.json`. A test fails when either of the other two differs from `__version__`.
 4. After the merge, run `git fetch`, then tag the merge commit with an annotated tag and push it:
 
    ```bash
@@ -15,6 +15,7 @@ This is the maintainer's runbook. agentpace is on PyPI since 0.9.2: every instal
    ```
 
 5. Publish a GitHub release page for the tag (`gh release create vX.Y.Z`).
+6. After the PyPI check, move the `directory` branch to the release: `git push origin <merge-commit-sha>:refs/heads/directory`. Anthropic's plugin directory follows it. Do not move it while the first listing is in review.
 
 Publishing the release page runs `publish.yml`, which uploads the version to PyPI. Check that run (`gh run list --workflow publish.yml`, then `gh run watch <id>`) and confirm it passes. A run that failed before `uv publish` uploaded anything can be re-run by hand: `gh workflow run publish.yml --ref vX.Y.Z`.
 
@@ -137,7 +138,7 @@ Since the switch, `git grep -n "git+https://github.com/mohamedzhioua/agentpace" 
 
 ## The README on PyPI
 
-PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version.
+PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
 
 The README's other relative links do not resolve on PyPI, because PyPI has no repository to resolve them against. That is accepted: the page links the repository, and these targets are one click away there. As of v0.8.4 they are:
 

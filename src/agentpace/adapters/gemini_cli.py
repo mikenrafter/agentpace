@@ -101,7 +101,7 @@ def _is_tool_response(content: Any) -> bool:
 def _tokens(value: Any) -> int | None:
     """Input plus output, without cache reads. `input` is the prompt count, which includes the
     cached part, so `cached` is taken off (chatRecordingTypes.ts:19-26). Thought and tool-prompt
-    tokens are left out, as reasoning tokens are for Codex."""
+    tokens are left out."""
     if not isinstance(value, dict):
         return None
     prompt = _as_int(value.get("input"))

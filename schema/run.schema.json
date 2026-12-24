@@ -54,7 +54,7 @@
       "minimum": 0
     },
     "tokens": {
-      "description": "Deduplicated input plus output tokens, excluding cache reads.",
+      "description": "Input plus output tokens as the harness's reader counts them, each model call counted once. Cached input: codex includes it; gemini-cli subtracts it; claude-code and opencode read an input count without cache reads and writes; cline adds `tokensIn` and `tokensOut` as recorded. opencode adds reasoning tokens; gemini-cli leaves thought and tool-prompt tokens out. Counts from different harnesses do not compare.",
       "type": "integer",
       "minimum": 0
     },

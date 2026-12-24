@@ -1,47 +1,52 @@
 {
   "seed": 20261107,
   "dataset": {
-    "rows": 3430,
-    "completed": 3383,
+    "rows": 5451,
+    "completed": 5384,
     "contributors": 1,
-    "projects": 21,
-    "sessions": 293,
+    "projects": 35,
+    "sessions": 436,
     "weeks": [
       "2026-W40",
       "2026-W41",
       "2026-W42",
       "2026-W43",
       "2026-W44",
-      "2026-W45"
+      "2026-W45",
+      "2026-W46",
+      "2026-W47",
+      "2026-W48",
+      "2026-W49",
+      "2026-W50"
     ],
-    "top_project_share": 66.91,
-    "top_three_session_share": 45.48
+    "top_project_share": 69.55,
+    "top_three_session_share": 33.83
   },
   "selection": {
     "primary_metric": "session-weighted pinball loss, summed over 0.5, 0.8 and 0.9",
     "loss": {
-      "global": 1276.0,
-      "kind": 1496.0,
-      "backoff": 1364.0,
-      "shrunk": 1047.0,
-      "weighted": 1044.0
+      "global": 1167.0,
+      "kind": 1372.0,
+      "backoff": 1258.0,
+      "shrunk": 981.2,
+      "weighted": 975.6
     },
     "difference_from_best": {
       "global": [
-        118.1,
-        355.2
+        84.54,
+        297.1
       ],
       "kind": [
-        320.0,
-        596.1
+        281.8,
+        527.7
       ],
       "backoff": [
-        157.2,
-        522.5
+        133.8,
+        445.7
       ],
       "shrunk": [
-        -17.18,
-        24.39
+        -17.2,
+        27.0
       ],
       "weighted": [
         0.0,
@@ -56,11 +61,11 @@
   "pooled_selection": {
     "primary_metric": "session-weighted pinball loss, summed over 0.5, 0.8 and 0.9",
     "loss": {
-      "global": 855.8,
-      "kind": 1361.0,
-      "backoff": 1019.0,
-      "shrunk": 1078.0,
-      "weighted": 1103.0
+      "global": 838.4,
+      "kind": 1338.0,
+      "backoff": 996.7,
+      "shrunk": 1061.0,
+      "weighted": 1082.0
     },
     "difference_from_best": {
       "global": [
@@ -68,30 +73,30 @@
         0.0
       ],
       "kind": [
-        434.1,
-        577.5
+        423.3,
+        570.0
       ],
       "backoff": [
-        87.74,
-        237.7
+        86.38,
+        232.0
       ],
       "shrunk": [
-        136.8,
-        306.9
+        140.3,
+        308.2
       ],
       "weighted": [
-        154.1,
-        335.3
+        156.6,
+        327.2
       ]
     },
     "lowest_loss": "global",
     "winner": "global",
     "status": "ok",
     "baselines": {
-      "human-guess": 5897.0,
-      "fixed-rounds": 910.8,
-      "rounds-oracle": 3492.0,
-      "global-median": 1381.0
+      "human-guess": 5883.0,
+      "fixed-rounds": 889.6,
+      "rounds-oracle": 3516.0,
+      "global-median": 1367.0
     }
   },
   "splits": {
@@ -103,221 +108,221 @@
         "2026-W44",
         "2026-W45"
       ],
-      "rows": 2595,
+      "rows": 2990,
       "tracks": {
         "pre-run": {
           "global": {
             "row": {
-              "mape": 428.3,
-              "mdape": 187.6,
-              "male": 1.39,
+              "mape": 441.9,
+              "mdape": 184.5,
+              "male": 1.388,
               "coverage50": 76.99,
-              "coverage80": 93.14,
-              "coverage90": 97.46,
-              "pinball": 928.7,
+              "coverage80": 93.78,
+              "coverage90": 97.69,
+              "pinball": 881.7,
               "width": 9.745,
               "width80": 4.719
             },
             "session": {
-              "mape": 609.5,
-              "mdape": 84.75,
-              "male": 1.451,
-              "coverage50": 53.03,
-              "coverage80": 84.04,
-              "coverage90": 95.41,
-              "pinball": 1276.0,
-              "width": 9.628,
-              "width80": 4.617
+              "mape": 557.0,
+              "mdape": 80.7,
+              "male": 1.382,
+              "coverage50": 49.72,
+              "coverage80": 85.58,
+              "coverage90": 95.96,
+              "pinball": 1167.0,
+              "width": 9.505,
+              "width80": 4.51
             }
           },
           "kind": {
             "row": {
-              "mape": 458.0,
-              "mdape": 175.0,
-              "male": 1.378,
-              "coverage50": 76.53,
-              "coverage80": 91.95,
-              "coverage90": 96.61,
-              "pinball": 942.9,
-              "width": 8.825,
-              "width80": 4.307
+              "mape": 461.8,
+              "mdape": 175.4,
+              "male": 1.373,
+              "coverage50": 76.45,
+              "coverage80": 92.44,
+              "coverage90": 96.96,
+              "pinball": 898.2,
+              "width": 9.073,
+              "width80": 4.36
             },
             "session": {
-              "mape": 1031.0,
-              "mdape": 89.57,
-              "male": 1.572,
-              "coverage50": 54.01,
-              "coverage80": 81.54,
-              "coverage90": 92.94,
-              "pinball": 1496.0,
-              "width": 8.747,
+              "mape": 951.2,
+              "mdape": 85.91,
+              "male": 1.499,
+              "coverage50": 51.36,
+              "coverage80": 82.29,
+              "coverage90": 93.81,
+              "pinball": 1372.0,
+              "width": 8.227,
               "width80": 4.307
             }
           },
           "backoff": {
             "row": {
-              "mape": 258.4,
-              "mdape": 77.55,
-              "male": 0.9661,
-              "coverage50": 67.21,
-              "coverage80": 89.71,
-              "coverage90": 94.14,
-              "pinball": 703.6,
-              "width": 5.121,
+              "mape": 248.6,
+              "mdape": 76.53,
+              "male": 0.9518,
+              "coverage50": 67.46,
+              "coverage80": 90.67,
+              "coverage90": 94.78,
+              "pinball": 655.0,
+              "width": 5.093,
               "width80": 2.958
             },
             "session": {
-              "mape": 521.9,
-              "mdape": 85.79,
-              "male": 1.367,
-              "coverage50": 56.05,
-              "coverage80": 78.89,
-              "coverage90": 86.45,
-              "pinball": 1364.0,
-              "width": 5.353,
-              "width80": 3.035
+              "mape": 476.2,
+              "mdape": 80.65,
+              "male": 1.284,
+              "coverage50": 56.54,
+              "coverage80": 81.74,
+              "coverage90": 88.63,
+              "pinball": 1258.0,
+              "width": 5.257,
+              "width80": 2.989
             }
           },
           "shrunk": {
             "row": {
-              "mape": 249.3,
-              "mdape": 73.97,
-              "male": 0.9388,
-              "coverage50": 66.36,
-              "coverage80": 88.75,
-              "coverage90": 94.26,
-              "pinball": 577.3,
+              "mape": 244.7,
+              "mdape": 72.58,
+              "male": 0.9303,
+              "coverage50": 66.69,
+              "coverage80": 89.8,
+              "coverage90": 94.85,
+              "pinball": 544.9,
               "width": 4.807,
               "width80": 2.781
             },
             "session": {
-              "mape": 493.5,
-              "mdape": 78.46,
-              "male": 1.279,
-              "coverage50": 52.92,
-              "coverage80": 77.67,
-              "coverage90": 87.73,
-              "pinball": 1047.0,
-              "width": 4.652,
-              "width80": 2.54
+              "mape": 436.4,
+              "mdape": 75.86,
+              "male": 1.201,
+              "coverage50": 53.78,
+              "coverage80": 80.66,
+              "coverage90": 89.07,
+              "pinball": 981.2,
+              "width": 4.719,
+              "width80": 2.678
             }
           },
           "weighted": {
             "row": {
-              "mape": 280.6,
-              "mdape": 82.6,
-              "male": 1.003,
-              "coverage50": 67.71,
-              "coverage80": 88.59,
-              "coverage90": 94.14,
-              "pinball": 589.1,
+              "mape": 277.4,
+              "mdape": 82.8,
+              "male": 1.001,
+              "coverage50": 68.19,
+              "coverage80": 89.8,
+              "coverage90": 94.82,
+              "pinball": 560.7,
               "width": 4.795,
               "width80": 2.771
             },
             "session": {
-              "mape": 584.1,
-              "mdape": 79.77,
-              "male": 1.293,
-              "coverage50": 52.33,
-              "coverage80": 76.08,
-              "coverage90": 87.76,
-              "pinball": 1044.0,
-              "width": 4.656,
-              "width80": 2.603
+              "mape": 529.3,
+              "mdape": 76.77,
+              "male": 1.215,
+              "coverage50": 52.94,
+              "coverage80": 79.36,
+              "coverage90": 89.48,
+              "pinball": 975.6,
+              "width": 4.795,
+              "width80": 2.638
             }
           },
           "human-guess": {
             "row": {
-              "mape": 29310.0,
-              "mdape": 5165.0,
-              "male": 4.267,
-              "coverage50": 99.65,
-              "coverage80": 99.65,
-              "coverage90": 99.65,
-              "pinball": 11050.0,
+              "mape": 32470.0,
+              "mdape": 5396.0,
+              "male": 4.327,
+              "coverage50": 99.7,
+              "coverage80": 99.7,
+              "coverage90": 99.7,
+              "pinball": 11310.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 13600.0,
-              "mdape": 2021.0,
-              "male": 3.252,
-              "coverage50": 99.48,
-              "coverage80": 99.48,
-              "coverage90": 99.48,
-              "pinball": 7569.0,
+              "mape": 12410.0,
+              "mdape": 1805.0,
+              "male": 3.164,
+              "coverage50": 99.56,
+              "coverage80": 99.56,
+              "coverage90": 99.56,
+              "pinball": 7326.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "fixed-rounds": {
             "row": {
-              "mape": 1521.0,
-              "mdape": 393.2,
-              "male": 1.96,
-              "coverage50": 82.16,
-              "coverage80": 82.16,
-              "coverage90": 82.16,
-              "pinball": 1005.0,
+              "mape": 1672.0,
+              "mdape": 400.0,
+              "male": 1.99,
+              "coverage50": 83.01,
+              "coverage80": 83.01,
+              "coverage90": 83.01,
+              "pinball": 965.6,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 912.8,
-              "mdape": 86.08,
-              "male": 1.38,
-              "coverage50": 59.69,
-              "coverage80": 59.69,
-              "coverage90": 59.69,
-              "pinball": 1308.0,
+              "mape": 830.1,
+              "mdape": 79.83,
+              "male": 1.295,
+              "coverage50": 57.89,
+              "coverage80": 57.89,
+              "coverage90": 57.89,
+              "pinball": 1194.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "rounds-oracle": {
             "row": {
-              "mape": 1458.0,
-              "mdape": 1156.0,
-              "male": 2.525,
-              "coverage50": 99.69,
-              "coverage80": 99.69,
-              "coverage90": 99.69,
-              "pinball": 2315.0,
+              "mape": 1483.0,
+              "mdape": 1186.0,
+              "male": 2.548,
+              "coverage50": 99.73,
+              "coverage80": 99.73,
+              "coverage90": 99.73,
+              "pinball": 2250.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 1507.0,
-              "mdape": 1088.0,
-              "male": 2.498,
-              "coverage50": 99.84,
-              "coverage80": 99.84,
-              "coverage90": 99.84,
-              "pinball": 4501.0,
+              "mape": 1461.0,
+              "mdape": 1054.0,
+              "male": 2.486,
+              "coverage50": 99.86,
+              "coverage80": 99.86,
+              "coverage90": 99.86,
+              "pinball": 4453.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "global-median": {
             "row": {
-              "mape": 214.9,
-              "mdape": 94.06,
-              "male": 1.222,
-              "coverage50": 64.7,
-              "coverage80": 64.7,
-              "coverage90": 64.7,
-              "pinball": 835.7,
+              "mape": 227.5,
+              "mdape": 93.7,
+              "male": 1.228,
+              "coverage50": 64.31,
+              "coverage80": 64.31,
+              "coverage90": 64.31,
+              "pinball": 775.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 234.3,
-              "mdape": 85.98,
-              "male": 1.556,
-              "coverage50": 33.7,
-              "coverage80": 33.7,
-              "coverage90": 33.7,
-              "pinball": 1719.0,
+              "mape": 216.1,
+              "mdape": 84.72,
+              "male": 1.56,
+              "coverage50": 30.75,
+              "coverage80": 30.75,
+              "coverage90": 30.75,
+              "pinball": 1628.0,
               "width": 1.0,
               "width80": 1.0
             }
@@ -326,216 +331,216 @@
         "oracle-size": {
           "global": {
             "row": {
-              "mape": 423.2,
-              "mdape": 191.0,
-              "male": 1.39,
-              "coverage50": 77.38,
-              "coverage80": 93.14,
-              "coverage90": 97.38,
-              "pinball": 918.0,
+              "mape": 434.6,
+              "mdape": 187.6,
+              "male": 1.386,
+              "coverage50": 77.29,
+              "coverage80": 93.71,
+              "coverage90": 97.73,
+              "pinball": 870.0,
               "width": 9.622,
               "width80": 4.577
             },
             "session": {
-              "mape": 596.0,
-              "mdape": 84.13,
-              "male": 1.446,
-              "coverage50": 53.88,
-              "coverage80": 84.03,
-              "coverage90": 95.19,
-              "pinball": 1264.0,
-              "width": 9.538,
-              "width80": 4.538
+              "mape": 548.5,
+              "mdape": 80.3,
+              "male": 1.379,
+              "coverage50": 50.27,
+              "coverage80": 85.46,
+              "coverage90": 95.96,
+              "pinball": 1156.0,
+              "width": 9.373,
+              "width80": 4.531
             }
           },
           "kind": {
             "row": {
-              "mape": 317.8,
-              "mdape": 96.34,
-              "male": 1.116,
-              "coverage50": 73.1,
-              "coverage80": 90.87,
-              "coverage90": 95.3,
-              "pinball": 756.1,
+              "mape": 301.8,
+              "mdape": 95.62,
+              "male": 1.087,
+              "coverage50": 72.68,
+              "coverage80": 91.44,
+              "coverage90": 95.65,
+              "pinball": 706.5,
               "width": 5.764,
               "width80": 3.263
             },
             "session": {
-              "mape": 650.4,
-              "mdape": 90.3,
-              "male": 1.516,
-              "coverage50": 55.8,
-              "coverage80": 79.47,
-              "coverage90": 89.03,
-              "pinball": 1423.0,
-              "width": 6.452,
-              "width80": 3.494
+              "mape": 583.9,
+              "mdape": 86.85,
+              "male": 1.436,
+              "coverage50": 52.68,
+              "coverage80": 79.28,
+              "coverage90": 89.18,
+              "pinball": 1322.0,
+              "width": 6.249,
+              "width80": 3.43
             }
           },
           "backoff": {
             "row": {
-              "mape": 277.9,
-              "mdape": 80.19,
-              "male": 1.004,
-              "coverage50": 67.71,
-              "coverage80": 89.67,
-              "coverage90": 95.18,
-              "pinball": 709.9,
+              "mape": 260.2,
+              "mdape": 79.25,
+              "male": 0.9702,
+              "coverage50": 67.46,
+              "coverage80": 90.57,
+              "coverage90": 95.72,
+              "pinball": 658.4,
               "width": 4.953,
               "width80": 2.843
             },
             "session": {
-              "mape": 590.3,
-              "mdape": 89.45,
-              "male": 1.478,
-              "coverage50": 55.8,
-              "coverage80": 79.22,
-              "coverage90": 88.53,
-              "pinball": 1382.0,
-              "width": 6.272,
-              "width80": 3.394
+              "mape": 520.5,
+              "mdape": 86.93,
+              "male": 1.377,
+              "coverage50": 54.61,
+              "coverage80": 79.52,
+              "coverage90": 90.49,
+              "pinball": 1266.0,
+              "width": 5.864,
+              "width80": 3.274
             }
           },
           "shrunk": {
             "row": {
-              "mape": 156.7,
+              "mape": 152.7,
               "mdape": 62.92,
-              "male": 0.8311,
-              "coverage50": 61.35,
-              "coverage80": 86.47,
-              "coverage90": 93.72,
-              "pinball": 486.9,
+              "male": 0.8186,
+              "coverage50": 61.47,
+              "coverage80": 87.29,
+              "coverage90": 94.25,
+              "pinball": 464.5,
               "width": 4.18,
-              "width80": 2.477
+              "width80": 2.587
             },
             "session": {
-              "mape": 278.7,
-              "mdape": 78.19,
-              "male": 1.196,
-              "coverage50": 50.35,
-              "coverage80": 74.54,
-              "coverage90": 86.8,
-              "pinball": 964.0,
-              "width": 4.18,
-              "width80": 2.477
+              "mape": 258.8,
+              "mdape": 74.13,
+              "male": 1.132,
+              "coverage50": 50.83,
+              "coverage80": 75.16,
+              "coverage90": 88.49,
+              "pinball": 907.1,
+              "width": 4.145,
+              "width80": 2.485
             }
           },
           "weighted": {
             "row": {
-              "mape": 171.6,
-              "mdape": 68.34,
-              "male": 0.8694,
+              "mape": 170.8,
+              "mdape": 67.43,
+              "male": 0.8656,
               "coverage50": 62.58,
-              "coverage80": 87.13,
-              "coverage90": 93.95,
-              "pinball": 500.1,
-              "width": 4.228,
-              "width80": 2.523
+              "coverage80": 87.89,
+              "coverage90": 94.55,
+              "pinball": 476.7,
+              "width": 4.438,
+              "width80": 2.544
             },
             "session": {
-              "mape": 355.9,
-              "mdape": 79.29,
-              "male": 1.223,
-              "coverage50": 52.27,
-              "coverage80": 75.27,
-              "coverage90": 86.41,
-              "pinball": 990.5,
-              "width": 4.116,
-              "width80": 2.478
+              "mape": 322.8,
+              "mdape": 76.2,
+              "male": 1.158,
+              "coverage50": 51.64,
+              "coverage80": 75.92,
+              "coverage90": 87.58,
+              "pinball": 933.4,
+              "width": 4.228,
+              "width80": 2.523
             }
           },
           "human-guess": {
             "row": {
-              "mape": 29310.0,
-              "mdape": 5165.0,
-              "male": 4.267,
-              "coverage50": 99.65,
-              "coverage80": 99.65,
-              "coverage90": 99.65,
-              "pinball": 11050.0,
+              "mape": 32470.0,
+              "mdape": 5396.0,
+              "male": 4.327,
+              "coverage50": 99.7,
+              "coverage80": 99.7,
+              "coverage90": 99.7,
+              "pinball": 11310.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 13600.0,
-              "mdape": 2021.0,
-              "male": 3.252,
-              "coverage50": 99.48,
-              "coverage80": 99.48,
-              "coverage90": 99.48,
-              "pinball": 7569.0,
+              "mape": 12410.0,
+              "mdape": 1805.0,
+              "male": 3.164,
+              "coverage50": 99.56,
+              "coverage80": 99.56,
+              "coverage90": 99.56,
+              "pinball": 7326.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "fixed-rounds": {
             "row": {
-              "mape": 1521.0,
-              "mdape": 393.2,
-              "male": 1.96,
-              "coverage50": 82.16,
-              "coverage80": 82.16,
-              "coverage90": 82.16,
-              "pinball": 1005.0,
+              "mape": 1672.0,
+              "mdape": 400.0,
+              "male": 1.99,
+              "coverage50": 83.01,
+              "coverage80": 83.01,
+              "coverage90": 83.01,
+              "pinball": 965.6,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 912.8,
-              "mdape": 86.08,
-              "male": 1.38,
-              "coverage50": 59.69,
-              "coverage80": 59.69,
-              "coverage90": 59.69,
-              "pinball": 1308.0,
+              "mape": 830.1,
+              "mdape": 79.83,
+              "male": 1.295,
+              "coverage50": 57.89,
+              "coverage80": 57.89,
+              "coverage90": 57.89,
+              "pinball": 1194.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "rounds-oracle": {
             "row": {
-              "mape": 1458.0,
-              "mdape": 1156.0,
-              "male": 2.525,
-              "coverage50": 99.69,
-              "coverage80": 99.69,
-              "coverage90": 99.69,
-              "pinball": 2315.0,
+              "mape": 1483.0,
+              "mdape": 1186.0,
+              "male": 2.548,
+              "coverage50": 99.73,
+              "coverage80": 99.73,
+              "coverage90": 99.73,
+              "pinball": 2250.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 1507.0,
-              "mdape": 1088.0,
-              "male": 2.498,
-              "coverage50": 99.84,
-              "coverage80": 99.84,
-              "coverage90": 99.84,
-              "pinball": 4501.0,
+              "mape": 1461.0,
+              "mdape": 1054.0,
+              "male": 2.486,
+              "coverage50": 99.86,
+              "coverage80": 99.86,
+              "coverage90": 99.86,
+              "pinball": 4453.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "global-median": {
             "row": {
-              "mape": 214.9,
-              "mdape": 94.06,
-              "male": 1.222,
-              "coverage50": 64.7,
-              "coverage80": 64.7,
-              "coverage90": 64.7,
-              "pinball": 835.7,
+              "mape": 227.5,
+              "mdape": 93.7,
+              "male": 1.228,
+              "coverage50": 64.31,
+              "coverage80": 64.31,
+              "coverage90": 64.31,
+              "pinball": 775.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 234.3,
-              "mdape": 85.98,
-              "male": 1.556,
-              "coverage50": 33.7,
-              "coverage80": 33.7,
-              "coverage90": 33.7,
-              "pinball": 1719.0,
+              "mape": 216.1,
+              "mdape": 84.72,
+              "male": 1.56,
+              "coverage50": 30.75,
+              "coverage80": 30.75,
+              "coverage90": 30.75,
+              "pinball": 1628.0,
               "width": 1.0,
               "width80": 1.0
             }
@@ -544,37 +549,37 @@
       },
       "intervals": {
         "coverage50": [
-          44.19,
-          61.64
+          46.02,
+          61.75
         ],
         "coverage80": [
-          71.42,
-          83.83
+          74.98,
+          86.2
         ],
         "coverage90": [
-          83.1,
-          92.05
+          84.98,
+          92.87
         ],
         "pinball": [
-          830.9,
-          1316.0
+          802.4,
+          1197.0
         ],
         "rival_minus_ours": {
           "human-guess": [
-            5725.0,
-            7439.0
+            5576.0,
+            7241.0
           ],
           "fixed-rounds": [
-            74.59,
-            466.9
+            36.12,
+            410.0
           ],
           "rounds-oracle": [
-            2777.0,
-            4132.0
+            2880.0,
+            4072.0
           ],
           "global-median": [
-            373.1,
-            991.2
+            379.5,
+            947.5
           ]
         }
       },
@@ -588,7 +593,11 @@
           "coverage80_row": 87.86,
           "width": 4.003,
           "pinball": 949.2,
-          "median_pinball": 1895.0
+          "median_pinball": 1895.0,
+          "coverage80_session_interval": [
+            77.84,
+            93.37
+          ]
         },
         {
           "week": "2026-W43",
@@ -599,250 +608,449 @@
           "coverage80_row": 77.68,
           "width": 4.652,
           "pinball": 788.8,
-          "median_pinball": 1053.0
+          "median_pinball": 1053.0,
+          "coverage80_session_interval": [
+            69.91,
+            87.79
+          ]
         },
         {
           "week": "2026-W44",
           "period": "selection",
           "sessions": 13,
-          "rows": 1645,
-          "coverage80_session": 65.83,
-          "coverage80_row": 93.8,
-          "width": 5.206,
-          "pinball": 1237.0,
-          "median_pinball": 2193.0
+          "rows": 1929,
+          "coverage80_session": 65.85,
+          "coverage80_row": 94.25,
+          "width": 5.123,
+          "pinball": 1232.0,
+          "median_pinball": 2191.0,
+          "coverage80_session_interval": [
+            46.78,
+            84.32
+          ]
         },
         {
           "week": "2026-W45",
           "period": "selection",
-          "sessions": 8,
-          "rows": 96,
-          "coverage80_session": 65.89,
-          "coverage80_row": 60.42,
-          "width": 6.648,
-          "pinball": 1986.0,
-          "median_pinball": 2935.0
+          "sessions": 18,
+          "rows": 207,
+          "coverage80_session": 86.39,
+          "coverage80_row": 79.71,
+          "width": 5.086,
+          "pinball": 1161.0,
+          "median_pinball": 1838.0,
+          "coverage80_session_interval": [
+            74.79,
+            95.99
+          ]
+        },
+        {
+          "week": "2026-W46",
+          "period": "locked",
+          "sessions": 13,
+          "rows": 395,
+          "coverage80_session": 85.23,
+          "coverage80_row": 91.39,
+          "width": 4.733,
+          "pinball": 1029.0,
+          "median_pinball": 2018.0,
+          "coverage80_session_interval": [
+            77.54,
+            92.47
+          ]
+        },
+        {
+          "week": "2026-W47",
+          "period": "locked",
+          "sessions": 11,
+          "rows": 313,
+          "coverage80_session": 85.16,
+          "coverage80_row": 77.96,
+          "width": 4.722,
+          "pinball": 1166.0,
+          "median_pinball": 2169.0,
+          "coverage80_session_interval": [
+            76.47,
+            93.25
+          ]
+        },
+        {
+          "week": "2026-W48",
+          "period": "locked",
+          "sessions": 13,
+          "rows": 248,
+          "coverage80_session": 70.9,
+          "coverage80_row": 76.61,
+          "width": 4.231,
+          "pinball": 972.4,
+          "median_pinball": 1652.0,
+          "coverage80_session_interval": [
+            55.97,
+            83.14
+          ]
+        },
+        {
+          "week": "2026-W49",
+          "period": "locked",
+          "sessions": 18,
+          "rows": 308,
+          "coverage80_session": 88.0,
+          "coverage80_row": 87.66,
+          "width": 4.52,
+          "pinball": 679.7,
+          "median_pinball": 835.9,
+          "coverage80_session_interval": [
+            77.74,
+            95.76
+          ]
+        },
+        {
+          "week": "2026-W50",
+          "period": "locked",
+          "sessions": 22,
+          "rows": 291,
+          "coverage80_session": 81.66,
+          "coverage80_row": 86.6,
+          "width": 4.328,
+          "pinball": 1496.0,
+          "median_pinball": 2286.0,
+          "coverage80_session_interval": [
+            68.84,
+            92.05
+          ]
         }
-      ]
+      ],
+      "log_scale": {
+        "shrunk": {
+          "row": {
+            "pinball50": 0.4651,
+            "pinball80": 0.3517,
+            "pinball90": 0.2343,
+            "pinball": 1.051,
+            "skill50": 0.2424,
+            "skill80": 0.3482,
+            "skill90": 0.545,
+            "skill": 0.37
+          },
+          "session": {
+            "pinball50": 0.6003,
+            "pinball80": 0.4039,
+            "pinball90": 0.259,
+            "pinball": 1.263,
+            "skill50": 0.2304,
+            "skill80": 0.5959,
+            "skill90": 0.7585,
+            "skill": 0.5571
+          }
+        },
+        "human-guess": {
+          "row": {
+            "pinball50": 2.163,
+            "pinball80": 0.8662,
+            "pinball90": 0.4338,
+            "pinball": 3.464,
+            "skill50": -2.524,
+            "skill80": -0.6052,
+            "skill90": 0.1574,
+            "skill": -1.076
+          },
+          "session": {
+            "pinball50": 1.582,
+            "pinball80": 0.6337,
+            "pinball90": 0.3176,
+            "pinball": 2.533,
+            "skill50": -1.028,
+            "skill80": 0.3659,
+            "skill90": 0.7038,
+            "skill": 0.1117
+          }
+        },
+        "fixed-rounds": {
+          "row": {
+            "pinball50": 0.9948,
+            "pinball80": 0.485,
+            "pinball90": 0.315,
+            "pinball": 1.795,
+            "skill50": -0.6203,
+            "skill80": 0.1013,
+            "skill90": 0.3881,
+            "skill": -0.07572
+          },
+          "session": {
+            "pinball50": 0.6477,
+            "pinball80": 0.4607,
+            "pinball90": 0.3984,
+            "pinball": 1.507,
+            "skill50": 0.1696,
+            "skill80": 0.539,
+            "skill90": 0.6286,
+            "skill": 0.4716
+          }
+        },
+        "rounds-oracle": {
+          "row": {
+            "pinball50": 1.274,
+            "pinball80": 0.5099,
+            "pinball90": 0.2551,
+            "pinball": 2.039,
+            "skill50": -1.075,
+            "skill80": 0.05523,
+            "skill90": 0.5045,
+            "skill": -0.2221
+          },
+          "session": {
+            "pinball50": 1.243,
+            "pinball80": 0.4973,
+            "pinball90": 0.2488,
+            "pinball": 1.989,
+            "skill50": -0.5935,
+            "skill80": 0.5024,
+            "skill90": 0.768,
+            "skill": 0.3026
+          }
+        },
+        "global-median": {
+          "row": {
+            "pinball50": 0.614,
+            "pinball80": 0.5397,
+            "pinball90": 0.5149,
+            "pinball": 1.669,
+            "skill50": 0.0,
+            "skill80": 0.0,
+            "skill90": 0.0,
+            "skill": 0.0
+          },
+          "session": {
+            "pinball50": 0.78,
+            "pinball80": 0.9994,
+            "pinball90": 1.073,
+            "pinball": 2.852,
+            "skill50": 0.0,
+            "skill80": 0.0,
+            "skill90": 0.0,
+            "skill": 0.0
+          }
+        }
+      }
     },
     "project": {
       "status": "ok",
-      "folds": 9,
-      "rows": 3298,
+      "folds": 11,
+      "rows": 5236,
       "tracks": {
         "pre-run": {
           "global": {
             "row": {
-              "mape": 481.6,
-              "mdape": 231.1,
-              "male": 1.526,
-              "coverage50": 75.5,
-              "coverage80": 90.87,
-              "coverage90": 94.82,
-              "pinball": 1013.0,
-              "width": 8.285,
-              "width80": 4.285
+              "mape": 615.9,
+              "mdape": 231.7,
+              "male": 1.598,
+              "coverage50": 73.61,
+              "coverage80": 88.24,
+              "coverage90": 93.16,
+              "pinball": 1116.0,
+              "width": 5.804,
+              "width80": 3.316
             },
             "session": {
-              "mape": 175.5,
-              "mdape": 65.54,
-              "male": 1.123,
-              "coverage50": 27.88,
-              "coverage80": 79.19,
-              "coverage90": 90.77,
-              "pinball": 1013.0,
-              "width": 7.911,
-              "width80": 4.072
+              "mape": 210.6,
+              "mdape": 66.84,
+              "male": 1.05,
+              "coverage50": 41.62,
+              "coverage80": 80.46,
+              "coverage90": 90.87,
+              "pinball": 1016.0,
+              "width": 6.23,
+              "width80": 3.361
             }
           },
           "kind": {
             "row": {
-              "mape": 898.0,
-              "mdape": 171.1,
-              "male": 1.681,
-              "coverage50": 73.35,
-              "coverage80": 90.96,
-              "coverage90": 95.54,
-              "pinball": 1141.0,
-              "width": 5.669,
-              "width80": 3.462
+              "mape": 1140.0,
+              "mdape": 131.5,
+              "male": 1.693,
+              "coverage50": 69.6,
+              "coverage80": 87.47,
+              "coverage90": 93.49,
+              "pinball": 1193.0,
+              "width": 4.975,
+              "width80": 2.956
             },
             "session": {
-              "mape": 259.9,
-              "mdape": 70.43,
-              "male": 1.028,
-              "coverage50": 58.65,
-              "coverage80": 91.42,
-              "coverage90": 94.8,
-              "pinball": 1647.0,
-              "width": 11.63,
-              "width80": 4.997
+              "mape": 305.3,
+              "mdape": 74.02,
+              "male": 1.083,
+              "coverage50": 59.84,
+              "coverage80": 85.99,
+              "coverage90": 92.93,
+              "pinball": 1310.0,
+              "width": 6.658,
+              "width80": 3.494
             }
           },
           "backoff": {
             "row": {
-              "mape": 376.6,
-              "mdape": 92.16,
-              "male": 1.213,
-              "coverage50": 66.34,
-              "coverage80": 89.6,
-              "coverage90": 95.03,
-              "pinball": 681.3,
-              "width": 5.245,
-              "width80": 3.089
+              "mape": 317.7,
+              "mdape": 84.97,
+              "male": 1.148,
+              "coverage50": 63.03,
+              "coverage80": 86.9,
+              "coverage90": 93.66,
+              "pinball": 717.9,
+              "width": 5.368,
+              "width80": 3.101
             },
             "session": {
-              "mape": 196.5,
-              "mdape": 58.08,
-              "male": 0.9077,
-              "coverage50": 48.52,
-              "coverage80": 88.76,
-              "coverage90": 96.36,
-              "pinball": 1000.0,
-              "width": 7.048,
-              "width80": 3.88
+              "mape": 178.9,
+              "mdape": 62.32,
+              "male": 0.904,
+              "coverage50": 51.9,
+              "coverage80": 83.63,
+              "coverage90": 92.18,
+              "pinball": 889.6,
+              "width": 4.272,
+              "width80": 2.597
             }
           },
           "shrunk": {
             "row": {
-              "mape": 401.5,
-              "mdape": 95.65,
-              "male": 1.24,
-              "coverage50": 67.4,
-              "coverage80": 89.96,
-              "coverage90": 95.48,
-              "pinball": 682.5,
-              "width": 5.418,
-              "width80": 2.985
+              "mape": 310.4,
+              "mdape": 84.82,
+              "male": 1.133,
+              "coverage50": 63.56,
+              "coverage80": 87.01,
+              "coverage90": 93.74,
+              "pinball": 709.9,
+              "width": 4.818,
+              "width80": 2.813
             },
             "session": {
-              "mape": 193.2,
-              "mdape": 56.42,
-              "male": 0.8685,
-              "coverage50": 50.23,
-              "coverage80": 88.93,
-              "coverage90": 96.75,
-              "pinball": 989.5,
-              "width": 7.211,
-              "width80": 3.824
+              "mape": 157.2,
+              "mdape": 59.76,
+              "male": 0.8586,
+              "coverage50": 50.28,
+              "coverage80": 83.37,
+              "coverage90": 91.81,
+              "pinball": 865.1,
+              "width": 4.282,
+              "width80": 2.579
             }
           },
           "weighted": {
             "row": {
-              "mape": 452.4,
-              "mdape": 93.82,
-              "male": 1.306,
-              "coverage50": 65.01,
-              "coverage80": 88.66,
-              "coverage90": 94.42,
-              "pinball": 691.9,
-              "width": 4.951,
-              "width80": 2.909
+              "mape": 349.2,
+              "mdape": 84.74,
+              "male": 1.183,
+              "coverage50": 62.61,
+              "coverage80": 86.21,
+              "coverage90": 92.84,
+              "pinball": 715.0,
+              "width": 4.646,
+              "width80": 2.73
             },
             "session": {
-              "mape": 178.8,
-              "mdape": 55.91,
-              "male": 0.8769,
-              "coverage50": 47.02,
-              "coverage80": 84.64,
-              "coverage90": 94.57,
-              "pinball": 884.7,
-              "width": 5.919,
-              "width80": 3.238
+              "mape": 150.7,
+              "mdape": 57.32,
+              "male": 0.8653,
+              "coverage50": 46.85,
+              "coverage80": 81.21,
+              "coverage90": 89.6,
+              "pinball": 843.1,
+              "width": 4.083,
+              "width80": 2.542
             }
           },
           "human-guess": {
             "row": {
-              "mape": 28500.0,
-              "mdape": 4515.0,
-              "male": 4.192,
-              "coverage50": 99.79,
-              "coverage80": 99.79,
-              "coverage90": 99.79,
-              "pinball": 11160.0,
+              "mape": 24800.0,
+              "mdape": 3264.0,
+              "male": 3.882,
+              "coverage50": 99.71,
+              "coverage80": 99.71,
+              "coverage90": 99.71,
+              "pinball": 10430.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 4627.0,
-              "mdape": 1295.0,
-              "male": 2.776,
-              "coverage50": 99.9,
-              "coverage80": 99.9,
-              "coverage90": 99.9,
-              "pinball": 6237.0,
+              "mape": 4780.0,
+              "mdape": 1282.0,
+              "male": 2.772,
+              "coverage50": 99.77,
+              "coverage80": 99.77,
+              "coverage90": 99.77,
+              "pinball": 6556.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "fixed-rounds": {
             "row": {
-              "mape": 1461.0,
-              "mdape": 323.5,
-              "male": 1.895,
-              "coverage50": 80.53,
-              "coverage80": 80.53,
-              "coverage90": 80.53,
-              "pinball": 999.5,
+              "mape": 1269.0,
+              "mdape": 195.1,
+              "male": 1.704,
+              "coverage50": 75.04,
+              "coverage80": 75.04,
+              "coverage90": 75.04,
+              "pinball": 1078.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 268.5,
-              "mdape": 57.04,
-              "male": 0.9076,
-              "coverage50": 51.27,
-              "coverage80": 51.27,
-              "coverage90": 51.27,
-              "pinball": 1087.0,
+              "mape": 273.9,
+              "mdape": 60.18,
+              "male": 0.9354,
+              "coverage50": 51.69,
+              "coverage80": 51.69,
+              "coverage90": 51.69,
+              "pinball": 1117.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "rounds-oracle": {
             "row": {
-              "mape": 1481.0,
-              "mdape": 1169.0,
-              "male": 2.524,
-              "coverage50": 99.64,
-              "coverage80": 99.64,
-              "coverage90": 99.64,
-              "pinball": 2416.0,
+              "mape": 1468.0,
+              "mdape": 1150.0,
+              "male": 2.51,
+              "coverage50": 99.71,
+              "coverage80": 99.71,
+              "coverage90": 99.71,
+              "pinball": 3065.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 904.5,
-              "mdape": 647.8,
-              "male": 2.119,
+              "mape": 1000.0,
+              "mdape": 720.4,
+              "male": 2.193,
               "coverage50": 99.93,
               "coverage80": 99.93,
               "coverage90": 99.93,
-              "pinball": 3975.0,
+              "pinball": 4247.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "global-median": {
             "row": {
-              "mape": 419.2,
-              "mdape": 170.1,
-              "male": 1.576,
-              "coverage50": 68.74,
-              "coverage80": 68.74,
-              "coverage90": 68.74,
-              "pinball": 907.8,
+              "mape": 510.5,
+              "mdape": 166.7,
+              "male": 1.608,
+              "coverage50": 67.51,
+              "coverage80": 67.51,
+              "coverage90": 67.51,
+              "pinball": 1087.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 114.5,
-              "mdape": 84.09,
-              "male": 1.689,
-              "coverage50": 15.75,
-              "coverage80": 15.75,
-              "coverage90": 15.75,
-              "pinball": 1678.0,
+              "mape": 150.0,
+              "mdape": 79.67,
+              "male": 1.415,
+              "coverage50": 26.63,
+              "coverage80": 26.63,
+              "coverage90": 26.63,
+              "pinball": 1566.0,
               "width": 1.0,
               "width80": 1.0
             }
@@ -854,107 +1062,127 @@
           "harness": "codex",
           "sessions": 137,
           "rows": 137,
-          "pinball": 904.7,
-          "median_pinball": 1494.0,
-          "coverage80_session": 94.89,
-          "coverage80_row": 94.89,
-          "width": 7.211
+          "pinball": 684.3,
+          "median_pinball": 1413.0,
+          "coverage80_session": 89.78,
+          "coverage80_row": 89.78,
+          "width": 4.182
         },
         {
           "harness": "claude-code",
-          "sessions": 21,
-          "rows": 146,
-          "pinball": 1815.0,
-          "median_pinball": 4347.0,
-          "coverage80_session": 63.72,
-          "coverage80_row": 64.38,
-          "width": 6.458
+          "sessions": 75,
+          "rows": 3779,
+          "pinball": 894.9,
+          "median_pinball": 1060.0,
+          "coverage80_session": 82.14,
+          "coverage80_row": 91.53,
+          "width": 4.818
         },
         {
           "harness": "claude-code",
-          "sessions": 15,
-          "rows": 2287,
-          "pinball": 713.7,
-          "median_pinball": 948.6,
-          "coverage80_session": 82.13,
-          "coverage80_row": 93.66,
-          "width": 5.418
+          "sessions": 34,
+          "rows": 405,
+          "pinball": 1624.0,
+          "median_pinball": 3829.0,
+          "coverage80_session": 59.51,
+          "coverage80_row": 57.28,
+          "width": 4.826
         },
         {
           "harness": "claude-code",
           "sessions": 13,
           "rows": 229,
-          "pinball": 666.3,
-          "median_pinball": 399.1,
-          "coverage80_session": 95.04,
-          "coverage80_row": 94.76,
-          "width": 4.194
+          "pinball": 483.0,
+          "median_pinball": 378.3,
+          "coverage80_session": 93.2,
+          "coverage80_row": 92.14,
+          "width": 4.43
+        },
+        {
+          "harness": "claude-code",
+          "sessions": 11,
+          "rows": 120,
+          "pinball": 747.3,
+          "median_pinball": 1632.0,
+          "coverage80_session": 94.43,
+          "coverage80_row": 94.17,
+          "width": 4.217
         },
         {
           "harness": "claude-code",
           "sessions": 9,
           "rows": 82,
-          "pinball": 769.4,
-          "median_pinball": 1411.0,
-          "coverage80_session": 65.91,
-          "coverage80_row": 54.88,
-          "width": 5.197
+          "pinball": 687.3,
+          "median_pinball": 1321.0,
+          "coverage80_session": 62.76,
+          "coverage80_row": 46.34,
+          "width": 4.259
         },
         {
           "harness": "claude-code",
-          "sessions": 6,
-          "rows": 205,
-          "pinball": 2160.0,
-          "median_pinball": 3706.0,
-          "coverage80_session": 69.83,
-          "coverage80_row": 65.85,
-          "width": 4.835
+          "sessions": 7,
+          "rows": 232,
+          "pinball": 1970.0,
+          "median_pinball": 3245.0,
+          "coverage80_session": 67.08,
+          "coverage80_row": 66.38,
+          "width": 4.161
         },
         {
           "harness": "claude-code",
           "sessions": 5,
           "rows": 124,
-          "pinball": 735.5,
-          "median_pinball": 247.1,
+          "pinball": 528.2,
+          "median_pinball": 225.8,
           "coverage80_session": 100.0,
           "coverage80_row": 100.0,
-          "width": 4.527
+          "width": 4.096
         },
         {
           "harness": "claude-code",
           "sessions": 3,
           "rows": 58,
-          "pinball": 631.3,
-          "median_pinball": 1291.0,
-          "coverage80_session": 78.56,
-          "coverage80_row": 86.21,
-          "width": 5.078
+          "pinball": 644.5,
+          "median_pinball": 1214.0,
+          "coverage80_session": 64.37,
+          "coverage80_row": 67.24,
+          "width": 3.93
         },
         {
           "harness": "claude-code",
           "sessions": 3,
           "rows": 30,
-          "pinball": 960.5,
-          "median_pinball": 60.9,
+          "pinball": 704.1,
+          "median_pinball": 95.6,
           "coverage80_session": 100.0,
           "coverage80_row": 100.0,
-          "width": 4.464
+          "width": 4.336
+        },
+        {
+          "harness": "claude-code",
+          "sessions": 1,
+          "rows": 40,
+          "pinball": 529.6,
+          "median_pinball": 970.5,
+          "coverage80_session": 82.5,
+          "coverage80_row": 82.5,
+          "width": 4.359
         }
       ],
       "without_largest": {
         "project": 1,
         "harness": "codex",
         "sessions": 137,
-        "of_sessions": 212,
+        "of_sessions": 298,
         "loss": {
-          "global": 1583.0,
-          "kind": 1602.0,
-          "backoff": 1146.0,
-          "shrunk": 1144.0,
-          "weighted": 1165.0,
-          "global-median": 2012.0
+          "global": 1297.0,
+          "kind": 1308.0,
+          "backoff": 1011.0,
+          "shrunk": 1019.0,
+          "weighted": 1016.0,
+          "global-median": 1697.0
         },
-        "lowest": "shrunk",
+        "lowest": "backoff",
         "lowest_with_it": "weighted"
       }
     },
@@ -963,222 +1191,222 @@
     },
     "harness": {
       "status": "ok",
-      "folds": 1,
-      "rows": 177,
+      "folds": 2,
+      "rows": 5384,
       "tracks": {
         "pre-run": {
           "global": {
             "row": {
-              "mape": 76.91,
-              "mdape": 53.85,
-              "male": 0.8069,
-              "coverage50": 25.42,
-              "coverage80": 87.01,
-              "coverage90": 96.61,
-              "pinball": 682.1,
-              "width": 8.279,
-              "width80": 4.226
+              "mape": 517.8,
+              "mdape": 185.2,
+              "male": 1.465,
+              "coverage50": 72.29,
+              "coverage80": 82.62,
+              "coverage90": 89.0,
+              "pinball": 907.7,
+              "width": 3.08,
+              "width80": 1.873
             },
             "session": {
-              "mape": 76.91,
-              "mdape": 53.85,
-              "male": 0.8069,
-              "coverage50": 25.42,
-              "coverage80": 87.01,
-              "coverage90": 96.61,
-              "pinball": 682.1,
-              "width": 8.279,
-              "width80": 4.226
+              "mape": 248.2,
+              "mdape": 65.39,
+              "male": 0.9465,
+              "coverage50": 46.94,
+              "coverage80": 79.37,
+              "coverage90": 89.54,
+              "pinball": 870.1,
+              "width": 5.77,
+              "width80": 3.181
             }
           },
           "kind": {
             "row": {
-              "mape": 177.6,
-              "mdape": 67.93,
-              "male": 0.7976,
-              "coverage50": 74.01,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 1708.0,
-              "width": 11.32,
-              "width80": 5.098
+              "mape": 528.4,
+              "mdape": 194.0,
+              "male": 1.474,
+              "coverage50": 73.83,
+              "coverage80": 82.89,
+              "coverage90": 88.91,
+              "pinball": 943.3,
+              "width": 3.051,
+              "width80": 1.852
             },
             "session": {
-              "mape": 177.6,
-              "mdape": 67.93,
-              "male": 0.7976,
-              "coverage50": 74.01,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 1708.0,
-              "width": 11.32,
-              "width80": 5.098
+              "mape": 368.4,
+              "mdape": 96.61,
+              "male": 1.13,
+              "coverage50": 70.83,
+              "coverage80": 85.75,
+              "coverage90": 91.45,
+              "pinball": 1388.0,
+              "width": 6.612,
+              "width80": 3.558
             }
           },
           "backoff": {
             "row": {
-              "mape": 136.9,
-              "mdape": 55.44,
-              "male": 0.7322,
-              "coverage50": 61.02,
-              "coverage80": 95.48,
-              "coverage90": 100.0,
-              "pinball": 988.6,
-              "width": 7.51,
-              "width80": 4.008
+              "mape": 480.8,
+              "mdape": 173.0,
+              "male": 1.434,
+              "coverage50": 72.36,
+              "coverage80": 81.97,
+              "coverage90": 87.09,
+              "pinball": 912.6,
+              "width": 2.798,
+              "width80": 1.852
             },
             "session": {
-              "mape": 136.9,
-              "mdape": 55.44,
-              "male": 0.7322,
-              "coverage50": 61.02,
-              "coverage80": 95.48,
-              "coverage90": 100.0,
-              "pinball": 988.6,
-              "width": 7.51,
-              "width80": 4.008
+              "mape": 318.7,
+              "mdape": 79.94,
+              "male": 1.057,
+              "coverage50": 66.63,
+              "coverage80": 82.44,
+              "coverage90": 88.9,
+              "pinball": 1035.0,
+              "width": 4.202,
+              "width80": 2.517
             }
           },
           "shrunk": {
             "row": {
-              "mape": 131.0,
-              "mdape": 54.6,
-              "male": 0.7174,
-              "coverage50": 59.32,
-              "coverage80": 99.44,
-              "coverage90": 100.0,
-              "pinball": 1638.0,
-              "width": 15.1,
-              "width80": 6.185
+              "mape": 460.4,
+              "mdape": 163.4,
+              "male": 1.416,
+              "coverage50": 71.81,
+              "coverage80": 82.6,
+              "coverage90": 87.31,
+              "pinball": 926.8,
+              "width": 2.715,
+              "width80": 1.877
             },
             "session": {
-              "mape": 131.0,
-              "mdape": 54.6,
-              "male": 0.7174,
-              "coverage50": 59.32,
-              "coverage80": 99.44,
-              "coverage90": 100.0,
-              "pinball": 1638.0,
-              "width": 15.1,
-              "width80": 6.185
+              "mape": 300.7,
+              "mdape": 78.35,
+              "male": 1.038,
+              "coverage50": 64.56,
+              "coverage80": 85.78,
+              "coverage90": 89.83,
+              "pinball": 1480.0,
+              "width": 10.65,
+              "width80": 4.708
             }
           },
           "weighted": {
             "row": {
-              "mape": 148.7,
-              "mdape": 57.34,
-              "male": 0.7403,
-              "coverage50": 63.84,
-              "coverage80": 98.31,
-              "coverage90": 100.0,
-              "pinball": 1494.0,
-              "width": 12.08,
-              "width80": 5.185
+              "mape": 456.0,
+              "mdape": 162.5,
+              "male": 1.408,
+              "coverage50": 71.71,
+              "coverage80": 82.43,
+              "coverage90": 87.2,
+              "pinball": 907.8,
+              "width": 2.675,
+              "width80": 1.858
             },
             "session": {
-              "mape": 148.7,
-              "mdape": 57.34,
-              "male": 0.7403,
-              "coverage50": 63.84,
-              "coverage80": 98.31,
-              "coverage90": 100.0,
-              "pinball": 1494.0,
-              "width": 12.08,
-              "width80": 5.185
+              "mape": 290.8,
+              "mdape": 75.42,
+              "male": 1.014,
+              "coverage50": 62.38,
+              "coverage80": 85.26,
+              "coverage90": 89.75,
+              "pinball": 1267.0,
+              "width": 8.495,
+              "width80": 4.15
             }
           },
           "human-guess": {
             "row": {
-              "mape": 2290.0,
-              "mdape": 1326.0,
-              "male": 2.71,
-              "coverage50": 100.0,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 5198.0,
+              "mape": 24320.0,
+              "mdape": 3233.0,
+              "male": 3.863,
+              "coverage50": 99.68,
+              "coverage80": 99.68,
+              "coverage90": 99.68,
+              "pinball": 10310.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 2290.0,
-              "mdape": 1326.0,
-              "male": 2.71,
-              "coverage50": 100.0,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 5198.0,
+              "mape": 5576.0,
+              "mdape": 1525.0,
+              "male": 2.924,
+              "coverage50": 99.79,
+              "coverage80": 99.79,
+              "coverage90": 99.79,
+              "pinball": 6300.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "fixed-rounds": {
             "row": {
-              "mape": 116.2,
-              "mdape": 48.82,
-              "male": 0.6956,
-              "coverage50": 56.5,
-              "coverage80": 56.5,
-              "coverage90": 56.5,
-              "pinball": 744.9,
+              "mape": 1247.0,
+              "mdape": 189.2,
+              "male": 1.684,
+              "coverage50": 75.02,
+              "coverage80": 75.02,
+              "coverage90": 75.02,
+              "pinball": 1063.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 116.2,
-              "mdape": 48.82,
-              "male": 0.6956,
-              "coverage50": 56.5,
-              "coverage80": 56.5,
-              "coverage90": 56.5,
-              "pinball": 744.9,
+              "mape": 333.9,
+              "mdape": 64.63,
+              "male": 0.9419,
+              "coverage50": 60.09,
+              "coverage80": 60.09,
+              "coverage90": 60.09,
+              "pinball": 929.5,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "rounds-oracle": {
             "row": {
-              "mape": 659.9,
-              "mdape": 590.9,
-              "male": 1.971,
-              "coverage50": 100.0,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 3071.0,
+              "mape": 1455.0,
+              "mdape": 1135.0,
+              "male": 2.504,
+              "coverage50": 99.72,
+              "coverage80": 99.72,
+              "coverage90": 99.72,
+              "pinball": 3056.0,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 659.9,
-              "mdape": 590.9,
-              "male": 1.971,
-              "coverage50": 100.0,
-              "coverage80": 100.0,
-              "coverage90": 100.0,
-              "pinball": 3071.0,
+              "mape": 986.7,
+              "mdape": 740.0,
+              "male": 2.201,
+              "coverage50": 99.95,
+              "coverage80": 99.95,
+              "coverage90": 99.95,
+              "pinball": 3716.0,
               "width": 1.0,
               "width80": 1.0
             }
           },
           "global-median": {
             "row": {
-              "mape": 75.52,
-              "mdape": 79.76,
-              "male": 1.601,
-              "coverage50": 7.345,
-              "coverage80": 7.345,
-              "coverage90": 7.345,
-              "pinball": 1326.0,
+              "mape": 518.3,
+              "mdape": 181.8,
+              "male": 1.483,
+              "coverage50": 71.06,
+              "coverage80": 71.06,
+              "coverage90": 71.06,
+              "pinball": 992.8,
               "width": 1.0,
               "width80": 1.0
             },
             "session": {
-              "mape": 75.52,
-              "mdape": 79.76,
-              "male": 1.601,
-              "coverage50": 7.345,
-              "coverage80": 7.345,
-              "coverage90": 7.345,
-              "pinball": 1326.0,
+              "mape": 230.5,
+              "mdape": 72.17,
+              "male": 1.194,
+              "coverage50": 29.82,
+              "coverage80": 29.82,
+              "coverage90": 29.82,
+              "pinball": 1233.0,
               "width": 1.0,
               "width80": 1.0
             }
@@ -1188,39 +1416,416 @@
     }
   },
   "locked": {
-    "status": "not enough data (no weeks after 2026-W45 yet)",
-    "folds": [],
+    "folds": [
+      "2026-W46",
+      "2026-W47",
+      "2026-W48",
+      "2026-W49",
+      "2026-W50"
+    ],
     "min_sessions": 20,
-    "qualifying_sessions": 0
+    "qualifying_sessions": 67,
+    "by_harness": {
+      "claude-code": {
+        "sessions": 77,
+        "rows": 1555,
+        "methods": {
+          "global": {
+            "pinball": 1070.0,
+            "coverage80": 77.19,
+            "width": 7.06
+          },
+          "kind": {
+            "pinball": 1375.0,
+            "coverage80": 77.39,
+            "width": 7.31
+          },
+          "backoff": {
+            "pinball": 1124.0,
+            "coverage80": 81.69,
+            "width": 4.607
+          },
+          "shrunk": {
+            "pinball": 1091.0,
+            "coverage80": 82.43,
+            "width": 4.505
+          },
+          "weighted": {
+            "pinball": 1047.0,
+            "coverage80": 81.82,
+            "width": 4.494
+          },
+          "global-median": {
+            "pinball": 1778.0,
+            "coverage80": 17.34,
+            "width": 1.0
+          }
+        }
+      },
+      "codex": {
+        "sessions": 51,
+        "rows": 51,
+        "methods": {
+          "global": {
+            "pinball": 524.5,
+            "coverage80": 96.08,
+            "width": 6.82
+          },
+          "kind": {
+            "pinball": 1920.0,
+            "coverage80": 100.0,
+            "width": 8.51
+          },
+          "backoff": {
+            "pinball": 1026.0,
+            "coverage80": 96.08,
+            "width": 5.554
+          },
+          "shrunk": {
+            "pinball": 1503.0,
+            "coverage80": 96.08,
+            "width": 13.23
+          },
+          "weighted": {
+            "pinball": 1009.0,
+            "coverage80": 96.08,
+            "width": 10.05
+          },
+          "global-median": {
+            "pinball": 412.8,
+            "coverage80": 21.57,
+            "width": 1.0
+          }
+        }
+      }
+    },
+    "status": "ok",
+    "rows": 1555,
+    "tracks": {
+      "pre-run": {
+        "shrunk": {
+          "row": {
+            "mape": 123.1,
+            "mdape": 58.52,
+            "male": 0.821,
+            "coverage50": 51.06,
+            "coverage80": 84.69,
+            "coverage90": 93.83,
+            "pinball": 964.2,
+            "width": 4.499,
+            "width80": 2.723
+          },
+          "session": {
+            "mape": 121.0,
+            "mdape": 61.55,
+            "male": 0.8586,
+            "coverage50": 48.82,
+            "coverage80": 82.43,
+            "coverage90": 90.0,
+            "pinball": 1091.0,
+            "width": 4.505,
+            "width80": 2.705
+          }
+        },
+        "human-guess": {
+          "row": {
+            "mape": 9550.0,
+            "mdape": 1536.0,
+            "male": 3.001,
+            "coverage50": 99.49,
+            "coverage80": 99.49,
+            "coverage90": 99.49,
+            "pinball": 8254.0,
+            "width": 1.0,
+            "width80": 1.0
+          },
+          "session": {
+            "mape": 5316.0,
+            "mdape": 1312.0,
+            "male": 2.792,
+            "coverage50": 99.38,
+            "coverage80": 99.38,
+            "coverage90": 99.38,
+            "pinball": 7641.0,
+            "width": 1.0,
+            "width80": 1.0
+          }
+        },
+        "fixed-rounds": {
+          "row": {
+            "mape": 499.3,
+            "mdape": 76.47,
+            "male": 1.166,
+            "coverage50": 59.81,
+            "coverage80": 59.81,
+            "coverage90": 59.81,
+            "pinball": 1330.0,
+            "width": 1.0,
+            "width80": 1.0
+          },
+          "session": {
+            "mape": 292.9,
+            "mdape": 69.01,
+            "male": 1.038,
+            "coverage50": 53.86,
+            "coverage80": 53.86,
+            "coverage90": 53.86,
+            "pinball": 1284.0,
+            "width": 1.0,
+            "width80": 1.0
+          }
+        },
+        "rounds-oracle": {
+          "row": {
+            "mape": 1390.0,
+            "mdape": 1052.0,
+            "male": 2.433,
+            "coverage50": 99.81,
+            "coverage80": 99.81,
+            "coverage90": 99.81,
+            "pinball": 4779.0,
+            "width": 1.0,
+            "width80": 1.0
+          },
+          "session": {
+            "mape": 1250.0,
+            "mdape": 990.9,
+            "male": 2.376,
+            "coverage50": 99.91,
+            "coverage80": 99.91,
+            "coverage90": 99.91,
+            "pinball": 5033.0,
+            "width": 1.0,
+            "width80": 1.0
+          }
+        },
+        "global-median": {
+          "row": {
+            "mape": 89.38,
+            "mdape": 79.0,
+            "male": 1.431,
+            "coverage50": 22.64,
+            "coverage80": 22.64,
+            "coverage90": 22.64,
+            "pinball": 1746.0,
+            "width": 1.0,
+            "width80": 1.0
+          },
+          "session": {
+            "mape": 83.75,
+            "mdape": 80.36,
+            "male": 1.483,
+            "coverage50": 17.34,
+            "coverage80": 17.34,
+            "coverage90": 17.34,
+            "pinball": 1778.0,
+            "width": 1.0,
+            "width80": 1.0
+          }
+        }
+      }
+    },
+    "intervals": {
+      "coverage50": [
+        43.05,
+        54.79
+      ],
+      "coverage80": [
+        77.09,
+        87.4
+      ],
+      "coverage90": [
+        84.96,
+        94.18
+      ],
+      "pinball": [
+        891.9,
+        1359.0
+      ],
+      "rival_minus_ours": {
+        "human-guess": [
+          5710.0,
+          7462.0
+        ],
+        "fixed-rounds": [
+          33.33,
+          387.5
+        ],
+        "rounds-oracle": [
+          3382.0,
+          4482.0
+        ],
+        "global-median": [
+          458.7,
+          933.5
+        ]
+      }
+    },
+    "plans": {
+      "agentpace": {
+        "mape": 77.66,
+        "mdape": 39.37,
+        "male": 0.5162,
+        "coverage50": 77.61,
+        "coverage80": 98.51,
+        "coverage90": 98.51,
+        "pinball": 15250.0,
+        "width": 3.279,
+        "width80": 2.222
+      },
+      "sum-of-medians": {
+        "mape": 90.38,
+        "mdape": 93.07,
+        "male": 2.686,
+        "coverage50": 0.0,
+        "coverage80": 0.0,
+        "coverage90": 0.0,
+        "pinball": 28720.0,
+        "width": 1.0,
+        "width80": 1.0
+      }
+    },
+    "log_scale": {
+      "shrunk": {
+        "row": {
+          "pinball50": 0.4105,
+          "pinball80": 0.3,
+          "pinball90": 0.1932,
+          "pinball": 0.9037,
+          "skill50": 0.4262,
+          "skill80": 0.7127,
+          "skill90": 0.8326,
+          "skill": 0.6899
+        },
+        "session": {
+          "pinball50": 0.4293,
+          "pinball80": 0.3258,
+          "pinball90": 0.2095,
+          "pinball": 0.9646,
+          "skill50": 0.4211,
+          "skill80": 0.7074,
+          "skill90": 0.8307,
+          "skill": 0.6881
+        }
+      },
+      "human-guess": {
+        "row": {
+          "pinball50": 1.501,
+          "pinball80": 0.6007,
+          "pinball90": 0.3008,
+          "pinball": 2.402,
+          "skill50": -1.097,
+          "skill80": 0.4248,
+          "skill90": 0.7394,
+          "skill": 0.1757
+        },
+        "session": {
+          "pinball50": 1.396,
+          "pinball80": 0.5591,
+          "pinball90": 0.2801,
+          "pinball": 2.235,
+          "skill50": -0.8826,
+          "skill80": 0.4979,
+          "skill90": 0.7736,
+          "skill": 0.2772
+        }
+      },
+      "fixed-rounds": {
+        "row": {
+          "pinball50": 0.5828,
+          "pinball80": 0.4492,
+          "pinball90": 0.4047,
+          "pinball": 1.437,
+          "skill50": 0.1853,
+          "skill80": 0.5699,
+          "skill90": 0.6494,
+          "skill": 0.507
+        },
+        "session": {
+          "pinball50": 0.5191,
+          "pinball80": 0.4458,
+          "pinball90": 0.4213,
+          "pinball": 1.386,
+          "skill50": 0.2999,
+          "skill80": 0.5997,
+          "skill90": 0.6596,
+          "skill": 0.5518
+        }
+      },
+      "rounds-oracle": {
+        "row": {
+          "pinball50": 1.217,
+          "pinball80": 0.4876,
+          "pinball90": 0.2446,
+          "pinball": 1.949,
+          "skill50": -0.7005,
+          "skill80": 0.5332,
+          "skill90": 0.7881,
+          "skill": 0.3312
+        },
+        "session": {
+          "pinball50": 1.188,
+          "pinball80": 0.4755,
+          "pinball90": 0.238,
+          "pinball": 1.901,
+          "skill50": -0.6018,
+          "skill80": 0.573,
+          "skill90": 0.8076,
+          "skill": 0.3852
+        }
+      },
+      "global-median": {
+        "row": {
+          "pinball50": 0.7154,
+          "pinball80": 1.044,
+          "pinball90": 1.154,
+          "pinball": 2.914,
+          "skill50": 0.0,
+          "skill80": 0.0,
+          "skill90": 0.0,
+          "skill": 0.0
+        },
+        "session": {
+          "pinball50": 0.7415,
+          "pinball80": 1.113,
+          "pinball90": 1.237,
+          "pinball": 3.092,
+          "skill50": 0.0,
+          "skill80": 0.0,
+          "skill90": 0.0,
+          "skill": 0.0
+        }
+      }
+    }
   },
   "harness": {
     "dataset": {
       "claude-code": {
-        "rows": 3219,
-        "completed": 3206,
-        "sessions": 82
+        "rows": 5184,
+        "completed": 5156,
+        "sessions": 169
       },
       "codex": {
-        "rows": 211,
-        "completed": 177,
-        "sessions": 211
+        "rows": 267,
+        "completed": 228,
+        "sessions": 267
       }
     },
     "selection_folds": {
       "claude-code": {
-        "sessions": 74,
-        "rows": 2595,
-        "pinball": 1047.0,
-        "median_pinball": 1719.0,
-        "coverage80_session": 77.67,
-        "coverage80_row": 88.75,
-        "width": 4.652
+        "sessions": 84,
+        "rows": 2990,
+        "pinball": 981.2,
+        "median_pinball": 1628.0,
+        "coverage80_session": 80.66,
+        "coverage80_row": 89.8,
+        "width": 4.719
       },
       "codex": {
         "sessions": 177,
         "rows": 177,
-        "pinball": 1092.0,
-        "median_pinball": 1240.0,
+        "pinball": 1099.0,
+        "median_pinball": 1242.0,
         "coverage80_session": 96.05,
         "coverage80_row": 96.05,
         "width": 10.4
@@ -1229,52 +1834,52 @@
   },
   "plans": {
     "label": "oracle-structure",
-    "sessions": 56,
+    "sessions": 64,
     "results": {
       "agentpace": {
-        "mape": 248.6,
-        "mdape": 67.25,
-        "male": 1.016,
-        "coverage50": 58.93,
-        "coverage80": 80.36,
-        "coverage90": 91.07,
-        "pinball": 19720.0,
-        "width": 2.678,
-        "width80": 1.983
+        "mape": 223.8,
+        "mdape": 66.51,
+        "male": 0.9521,
+        "coverage50": 57.81,
+        "coverage80": 81.25,
+        "coverage90": 90.62,
+        "pinball": 19210.0,
+        "width": 2.719,
+        "width80": 2.006
       },
       "sum-of-medians": {
-        "mape": 85.3,
-        "mdape": 90.08,
-        "male": 2.247,
-        "coverage50": 5.357,
-        "coverage80": 5.357,
-        "coverage90": 5.357,
-        "pinball": 37990.0,
+        "mape": 86.42,
+        "mdape": 90.71,
+        "male": 2.344,
+        "coverage50": 4.688,
+        "coverage80": 4.688,
+        "coverage90": 4.688,
+        "pinball": 36450.0,
         "width": 1.0,
         "width80": 1.0
       }
     },
     "intervals": {
       "coverage50": [
-        44.64,
-        71.43
+        45.31,
+        68.75
       ],
       "coverage80": [
-        69.64,
-        91.07
+        70.31,
+        90.62
       ],
       "coverage90": [
-        83.93,
-        98.21
+        82.81,
+        96.88
       ],
       "pinball": [
-        13260.0,
-        28000.0
+        12930.0,
+        27060.0
       ],
       "rival_minus_ours": {
         "sum-of-medians": [
-          7271.0,
-          31170.0
+          7151.0,
+          28160.0
         ]
       }
     }
@@ -1284,207 +1889,489 @@
     "label": "oracle-structure",
     "harness": "claude-code",
     "min_train_rows": 200,
-    "folds": 11,
-    "sessions": 63,
+    "folds": 14,
+    "sessions": 138,
     "results": {
       "agentpace": {
-        "mape": 249.7,
-        "mdape": 62.02,
-        "male": 0.9668,
-        "coverage50": 47.62,
-        "coverage80": 87.3,
-        "coverage90": 95.24,
-        "pinball": 28380.0,
-        "width": 3.308,
-        "width80": 2.315
+        "mape": 118.7,
+        "mdape": 52.9,
+        "male": 0.6857,
+        "coverage50": 58.7,
+        "coverage80": 86.96,
+        "coverage90": 94.93,
+        "pinball": 16350.0,
+        "width": 3.077,
+        "width80": 2.105
       },
       "sum-of-medians": {
-        "mape": 80.29,
-        "mdape": 89.52,
-        "male": 2.276,
-        "coverage50": 4.762,
-        "coverage80": 4.762,
-        "coverage90": 4.762,
-        "pinball": 39440.0,
+        "mape": 75.05,
+        "mdape": 80.89,
+        "male": 1.898,
+        "coverage50": 7.246,
+        "coverage80": 7.246,
+        "coverage90": 7.246,
+        "pinball": 30190.0,
         "width": 1.0,
         "width80": 1.0
       }
     },
     "intervals": {
       "coverage50": [
-        34.92,
-        60.32
+        50.72,
+        66.67
       ],
       "coverage80": [
-        79.37,
-        95.24
+        81.16,
+        92.03
       ],
       "coverage90": [
-        88.89,
-        100.0
+        90.58,
+        97.83
       ],
       "pinball": [
-        16700.0,
-        42650.0
+        12830.0,
+        20740.0
       ],
       "rival_minus_ours": {
         "sum-of-medians": [
-          -7019.0,
-          27430.0
+          7541.0,
+          20270.0
         ]
       }
     },
     "by_project": [
       {
-        "sessions": 15,
-        "runs": 2287,
-        "train_rows": 1096,
-        "within50": 10,
-        "within80": 15,
-        "within90": 15,
-        "pinball": 72670.0,
-        "naive_pinball": 40680.0,
-        "width": 3.255
+        "sessions": 65,
+        "runs": 3757,
+        "train_rows": 1605,
+        "within50": 46,
+        "within80": 64,
+        "within90": 65,
+        "pinball": 20160.0,
+        "naive_pinball": 23290.0,
+        "width": 3.172
       },
       {
-        "sessions": 13,
-        "runs": 130,
-        "train_rows": 3237,
-        "within50": 0,
-        "within80": 10,
-        "within90": 12,
-        "pinball": 11090.0,
-        "naive_pinball": 46510.0,
-        "width": 4.207
+        "sessions": 25,
+        "runs": 387,
+        "train_rows": 4979,
+        "within50": 8,
+        "within80": 21,
+        "within90": 21,
+        "pinball": 12790.0,
+        "naive_pinball": 44770.0,
+        "width": 3.219
       },
       {
         "sessions": 11,
         "runs": 223,
-        "train_rows": 3154,
-        "within50": 10,
-        "within80": 11,
+        "train_rows": 5155,
+        "within50": 8,
+        "within80": 10,
         "within90": 11,
-        "pinball": 11580.0,
-        "naive_pinball": 14460.0,
-        "width": 2.912
+        "pinball": 7455.0,
+        "naive_pinball": 13640.0,
+        "width": 2.769
       },
       {
-        "sessions": 5,
-        "runs": 202,
-        "train_rows": 3178,
+        "sessions": 10,
+        "runs": 119,
+        "train_rows": 5264,
+        "within50": 7,
+        "within80": 9,
+        "within90": 10,
+        "pinball": 6477.0,
+        "naive_pinball": 17720.0,
+        "width": 2.994
+      },
+      {
+        "sessions": 6,
+        "runs": 229,
+        "train_rows": 5152,
         "within50": 1,
-        "within80": 3,
-        "within90": 4,
-        "pinball": 37760.0,
-        "naive_pinball": 148400.0,
-        "width": 3.185
+        "within80": 2,
+        "within90": 5,
+        "pinball": 44540.0,
+        "naive_pinball": 130600.0,
+        "width": 2.913
       },
       {
         "sessions": 5,
         "runs": 124,
-        "train_rows": 3259,
+        "train_rows": 5260,
         "within50": 5,
         "within80": 5,
         "within90": 5,
-        "pinball": 24510.0,
-        "naive_pinball": 8504.0,
-        "width": 3.244
+        "pinball": 15420.0,
+        "naive_pinball": 7668.0,
+        "width": 2.974
       },
       {
         "sessions": 5,
         "runs": 71,
-        "train_rows": 3301,
+        "train_rows": 5302,
         "within50": 0,
-        "within80": 3,
+        "within80": 2,
         "within90": 4,
-        "pinball": 7193.0,
-        "naive_pinball": 27310.0,
-        "width": 3.47
+        "pinball": 8635.0,
+        "naive_pinball": 26610.0,
+        "width": 3.088
       },
       {
         "sessions": 3,
         "runs": 58,
-        "train_rows": 3325,
+        "train_rows": 5326,
         "within50": 0,
-        "within80": 3,
+        "within80": 1,
         "within90": 3,
-        "pinball": 7945.0,
-        "naive_pinball": 42260.0,
-        "width": 3.185
+        "pinball": 6954.0,
+        "naive_pinball": 41110.0,
+        "width": 2.996
       },
       {
         "sessions": 3,
         "runs": 30,
-        "train_rows": 3353,
+        "train_rows": 5354,
         "within50": 3,
         "within80": 3,
         "within90": 3,
-        "pinball": 12490.0,
-        "naive_pinball": 278.7,
-        "width": 3.014
+        "pinball": 9387.0,
+        "naive_pinball": 433.3,
+        "width": 2.955
+      },
+      {
+        "sessions": 1,
+        "runs": 40,
+        "train_rows": 5344,
+        "within50": 1,
+        "within80": 1,
+        "within90": 1,
+        "pinball": 13450.0,
+        "naive_pinball": 52050.0,
+        "width": 2.879
       },
       {
         "sessions": 1,
         "runs": 16,
-        "train_rows": 3365,
+        "train_rows": 5366,
         "within50": 0,
+        "within80": 0,
+        "within90": 1,
+        "pinball": 8180.0,
+        "naive_pinball": 37700.0,
+        "width": 3.067
+      },
+      {
+        "sessions": 1,
+        "runs": 12,
+        "train_rows": 5372,
+        "within50": 1,
         "within80": 1,
         "within90": 1,
-        "pinball": 6339.0,
-        "naive_pinball": 38210.0,
-        "width": 3.808
+        "pinball": 8444.0,
+        "naive_pinball": 13080.0,
+        "width": 2.857
       },
       {
         "sessions": 1,
         "runs": 11,
-        "train_rows": 3372,
+        "train_rows": 5373,
         "within50": 1,
         "within80": 1,
         "within90": 1,
-        "pinball": 6672.0,
-        "naive_pinball": 517.0,
-        "width": 3.427
+        "pinball": 4958.0,
+        "naive_pinball": 162.1,
+        "width": 3.067
       },
       {
         "sessions": 1,
         "runs": 10,
-        "train_rows": 3373,
+        "train_rows": 5374,
         "within50": 0,
         "within80": 0,
-        "within90": 1,
-        "pinball": 4635.0,
-        "naive_pinball": 23740.0,
-        "width": 3.295
+        "within90": 0,
+        "pinball": 7852.0,
+        "naive_pinball": 23260.0,
+        "width": 2.906
       }
     ],
     "without_largest": {
       "project": 1,
-      "sessions": 15,
-      "of_sessions": 63,
+      "sessions": 65,
+      "of_sessions": 138,
       "results": {
         "agentpace": {
-          "mape": 277.5,
-          "mdape": 58.94,
-          "male": 1.024,
-          "coverage50": 41.67,
-          "coverage80": 83.33,
-          "coverage90": 93.75,
-          "pinball": 14540.0,
-          "width": 3.323,
-          "width80": 2.328
+          "mape": 155.4,
+          "mdape": 56.52,
+          "male": 0.8214,
+          "coverage50": 47.95,
+          "coverage80": 76.71,
+          "coverage90": 90.41,
+          "pinball": 12960.0,
+          "width": 2.994,
+          "width80": 2.068
         },
         "sum-of-medians": {
-          "mape": 86.51,
-          "mdape": 93.49,
-          "male": 2.622,
-          "coverage50": 4.167,
-          "coverage80": 4.167,
-          "coverage90": 4.167,
-          "pinball": 39060.0,
+          "mape": 88.19,
+          "mdape": 94.42,
+          "male": 2.591,
+          "coverage50": 4.11,
+          "coverage80": 4.11,
+          "coverage90": 4.11,
+          "pinball": 36330.0,
           "width": 1.0,
           "width80": 1.0
         }
       }
+    }
+  },
+  "tokens": {
+    "method": "shrunk",
+    "harness": "claude-code",
+    "public_last_week": "2026-W49",
+    "forward_weeks": [
+      "2026-W50"
+    ],
+    "time": {
+      "folds": [
+        "2026-W42",
+        "2026-W43",
+        "2026-W44",
+        "2026-W45"
+      ],
+      "status": "ok",
+      "runs": {
+        "rows": 2990,
+        "sessions": 84,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 22.47,
+              "coverage80": 50.23,
+              "coverage90": 81.57,
+              "width": 7.37,
+              "pinball": 16630.0
+            },
+            "session": {
+              "coverage50": 37.01,
+              "coverage80": 58.04,
+              "coverage90": 73.4,
+              "width": 4.542,
+              "pinball": 29380.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 31.54,
+              "coverage80": 31.54,
+              "coverage90": 31.54,
+              "width": 1.0,
+              "pinball": 22040.0
+            },
+            "session": {
+              "coverage50": 35.26,
+              "coverage80": 35.26,
+              "coverage90": 35.26,
+              "width": 1.0,
+              "pinball": 38240.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            28.79,
+            45.27
+          ],
+          "coverage80": [
+            49.57,
+            66.15
+          ],
+          "coverage90": [
+            65.82,
+            80.46
+          ],
+          "pinball": [
+            21580.0,
+            38000.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              5897.0,
+              12010.0
+            ]
+          }
+        }
+      },
+      "sessions": {
+        "sessions": 64,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 40.62,
+              "coverage80": 53.12,
+              "coverage90": 75.0,
+              "width": 2.171,
+              "pinball": 557900.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 28.12,
+              "coverage80": 28.12,
+              "coverage90": 28.12,
+              "width": 1.0,
+              "pinball": 946700.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            29.69,
+            51.56
+          ],
+          "coverage80": [
+            40.62,
+            65.62
+          ],
+          "coverage90": [
+            64.06,
+            85.94
+          ],
+          "pinball": [
+            315700.0,
+            854600.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              163400.0,
+              673800.0
+            ]
+          }
+        }
+      }
+    },
+    "locked": {
+      "folds": [
+        "2026-W46",
+        "2026-W47",
+        "2026-W48",
+        "2026-W49",
+        "2026-W50"
+      ],
+      "status": "ok",
+      "runs": {
+        "rows": 1555,
+        "sessions": 77,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 25.98,
+              "coverage80": 73.95,
+              "coverage90": 91.9,
+              "width": 6.413,
+              "pinball": 33350.0
+            },
+            "session": {
+              "coverage50": 26.84,
+              "coverage80": 74.54,
+              "coverage90": 90.33,
+              "width": 6.266,
+              "pinball": 39500.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 24.44,
+              "coverage80": 24.44,
+              "coverage90": 24.44,
+              "width": 1.0,
+              "pinball": 63890.0
+            },
+            "session": {
+              "coverage50": 20.79,
+              "coverage80": 20.79,
+              "coverage90": 20.79,
+              "width": 1.0,
+              "pinball": 68890.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            21.2,
+            32.72
+          ],
+          "coverage80": [
+            68.3,
+            80.47
+          ],
+          "coverage90": [
+            85.67,
+            94.03
+          ],
+          "pinball": [
+            30280.0,
+            51270.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              22850.0,
+              36620.0
+            ]
+          }
+        }
+      },
+      "sessions": {
+        "sessions": 67,
+        "results": {
+          "agentpace": {
+            "row": {
+              "coverage50": 25.37,
+              "coverage80": 85.07,
+              "coverage90": 98.51,
+              "width": 4.163,
+              "pinball": 488100.0
+            }
+          },
+          "global-median": {
+            "row": {
+              "coverage50": 4.478,
+              "coverage80": 4.478,
+              "coverage90": 4.478,
+              "width": 1.0,
+              "pinball": 1430000.0
+            }
+          }
+        },
+        "intervals": {
+          "coverage50": [
+            14.93,
+            35.82
+          ],
+          "coverage80": [
+            76.12,
+            92.54
+          ],
+          "coverage90": [
+            95.52,
+            100.0
+          ],
+          "pinball": [
+            364000.0,
+            639500.0
+          ],
+          "rival_minus_ours": {
+            "global-median": [
+              628600.0,
+              1317000.0
+            ]
+          }
+        }
+      }
+    },
+    "medians": {
+      "claude-code": 6812.0,
+      "codex": 1454000.0
     }
   },
   "losses": [
@@ -1494,8 +2381,8 @@
       "weighting": "row",
       "metric": "coverage80",
       "baseline": "fixed-rounds",
-      "baseline_value": 82.16,
-      "agentpace_value": 88.75
+      "baseline_value": 83.01,
+      "agentpace_value": 89.8
     },
     {
       "split": "time",
@@ -1503,8 +2390,8 @@
       "weighting": "row",
       "metric": "mape",
       "baseline": "global-median",
-      "baseline_value": 214.9,
-      "agentpace_value": 249.3
+      "baseline_value": 227.5,
+      "agentpace_value": 244.7
     },
     {
       "split": "time",
@@ -1512,8 +2399,8 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "global-median",
-      "baseline_value": 234.3,
-      "agentpace_value": 493.5
+      "baseline_value": 216.1,
+      "agentpace_value": 436.4
     },
     {
       "split": "time",
@@ -1521,8 +2408,8 @@
       "weighting": "row",
       "metric": "coverage80",
       "baseline": "fixed-rounds",
-      "baseline_value": 82.16,
-      "agentpace_value": 86.47
+      "baseline_value": 83.01,
+      "agentpace_value": 87.29
     },
     {
       "split": "time",
@@ -1530,8 +2417,8 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "global-median",
-      "baseline_value": 234.3,
-      "agentpace_value": 278.7
+      "baseline_value": 216.1,
+      "agentpace_value": 258.8
     },
     {
       "split": "project",
@@ -1539,8 +2426,8 @@
       "weighting": "row",
       "metric": "coverage80",
       "baseline": "fixed-rounds",
-      "baseline_value": 80.53,
-      "agentpace_value": 89.96
+      "baseline_value": 75.04,
+      "agentpace_value": 87.01
     },
     {
       "split": "project",
@@ -1548,71 +2435,8 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "global-median",
-      "baseline_value": 114.5,
-      "agentpace_value": 193.2
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "mape",
-      "baseline": "fixed-rounds",
-      "baseline_value": 116.2,
-      "agentpace_value": 131.0
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "mdape",
-      "baseline": "fixed-rounds",
-      "baseline_value": 48.82,
-      "agentpace_value": 54.6
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "male",
-      "baseline": "fixed-rounds",
-      "baseline_value": 0.6956,
-      "agentpace_value": 0.7174
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "pinball",
-      "baseline": "fixed-rounds",
-      "baseline_value": 744.9,
-      "agentpace_value": 1638.0
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "mape",
-      "baseline": "global-median",
-      "baseline_value": 75.52,
-      "agentpace_value": 131.0
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "row",
-      "metric": "pinball",
-      "baseline": "global-median",
-      "baseline_value": 1326.0,
-      "agentpace_value": 1638.0
-    },
-    {
-      "split": "harness",
-      "track": "pre-run",
-      "weighting": "session",
-      "metric": "mape",
-      "baseline": "fixed-rounds",
-      "baseline_value": 116.2,
-      "agentpace_value": 131.0
+      "baseline_value": 150.0,
+      "agentpace_value": 157.2
     },
     {
       "split": "harness",
@@ -1620,8 +2444,8 @@
       "weighting": "session",
       "metric": "mdape",
       "baseline": "fixed-rounds",
-      "baseline_value": 48.82,
-      "agentpace_value": 54.6
+      "baseline_value": 64.63,
+      "agentpace_value": 78.35
     },
     {
       "split": "harness",
@@ -1629,8 +2453,8 @@
       "weighting": "session",
       "metric": "male",
       "baseline": "fixed-rounds",
-      "baseline_value": 0.6956,
-      "agentpace_value": 0.7174
+      "baseline_value": 0.9419,
+      "agentpace_value": 1.038
     },
     {
       "split": "harness",
@@ -1638,8 +2462,8 @@
       "weighting": "session",
       "metric": "pinball",
       "baseline": "fixed-rounds",
-      "baseline_value": 744.9,
-      "agentpace_value": 1638.0
+      "baseline_value": 929.5,
+      "agentpace_value": 1480.0
     },
     {
       "split": "harness",
@@ -1647,8 +2471,17 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "global-median",
-      "baseline_value": 75.52,
-      "agentpace_value": 131.0
+      "baseline_value": 230.5,
+      "agentpace_value": 300.7
+    },
+    {
+      "split": "harness",
+      "track": "pre-run",
+      "weighting": "session",
+      "metric": "mdape",
+      "baseline": "global-median",
+      "baseline_value": 72.17,
+      "agentpace_value": 78.35
     },
     {
       "split": "harness",
@@ -1656,8 +2489,8 @@
       "weighting": "session",
       "metric": "pinball",
       "baseline": "global-median",
-      "baseline_value": 1326.0,
-      "agentpace_value": 1638.0
+      "baseline_value": 1233.0,
+      "agentpace_value": 1480.0
     },
     {
       "split": "time",
@@ -1665,8 +2498,8 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "sum-of-medians",
-      "baseline_value": 85.3,
-      "agentpace_value": 248.6
+      "baseline_value": 86.42,
+      "agentpace_value": 223.8
     },
     {
       "split": "project",
@@ -1674,8 +2507,354 @@
       "weighting": "session",
       "metric": "mape",
       "baseline": "sum-of-medians",
-      "baseline_value": 80.29,
-      "agentpace_value": 249.7
+      "baseline_value": 75.05,
+      "agentpace_value": 118.7
+    },
+    {
+      "split": "locked",
+      "track": "pre-run",
+      "weighting": "row",
+      "metric": "mape",
+      "baseline": "global-median",
+      "baseline_value": 89.38,
+      "agentpace_value": 123.1
+    },
+    {
+      "split": "locked",
+      "track": "pre-run",
+      "weighting": "session",
+      "metric": "mape",
+      "baseline": "global-median",
+      "baseline_value": 83.75,
+      "agentpace_value": 121.0
     }
-  ]
+  ],
+  "calibration": {
+    "time": {
+      "pit": {
+        "shrunk": {
+          "row": [
+            13.08,
+            10.84,
+            12.88,
+            16.35,
+            13.55,
+            9.565,
+            7.224,
+            6.321,
+            5.05,
+            5.151
+          ],
+          "session": [
+            20.83,
+            7.641,
+            6.856,
+            8.778,
+            9.676,
+            7.733,
+            9.069,
+            10.08,
+            8.407,
+            10.93
+          ]
+        }
+      },
+      "levels": {
+        "shrunk": {
+          "row": {
+            "10": 13.08,
+            "20": 23.91,
+            "30": 36.79,
+            "40": 53.31,
+            "50": 66.69,
+            "60": 76.25,
+            "70": 83.48,
+            "80": 89.8,
+            "90": 94.85,
+            "95": 96.72
+          },
+          "session": {
+            "10": 20.83,
+            "20": 28.47,
+            "30": 35.32,
+            "40": 44.11,
+            "50": 53.78,
+            "60": 61.51,
+            "70": 70.58,
+            "80": 80.66,
+            "90": 89.07,
+            "95": 93.57
+          }
+        }
+      },
+      "at_point": {
+        "human-guess": {
+          "row": 99.7,
+          "session": 99.56
+        },
+        "fixed-rounds": {
+          "row": 83.01,
+          "session": 57.89
+        },
+        "rounds-oracle": {
+          "row": 99.73,
+          "session": 99.86
+        },
+        "global-median": {
+          "row": 64.31,
+          "session": 30.75
+        }
+      },
+      "deciles": {
+        "edges": [
+          24.0,
+          38.0,
+          53.0,
+          71.0,
+          99.0,
+          135.0,
+          206.0,
+          368.2,
+          1013.0
+        ],
+        "rows": [
+          305,
+          304,
+          310,
+          279,
+          298,
+          299,
+          300,
+          297,
+          299,
+          299
+        ],
+        "coverage80": {
+          "shrunk": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            99.33,
+            100.0,
+            98.0,
+            90.91,
+            60.2,
+            49.5
+          ],
+          "human-guess": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            96.99
+          ],
+          "fixed-rounds": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            98.32,
+            23.41,
+            8.361
+          ],
+          "rounds-oracle": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            97.99,
+            99.33
+          ],
+          "global-median": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            96.99,
+            45.67,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "locked": {
+      "pit": {
+        "shrunk": {
+          "row": [
+            5.659,
+            8.489,
+            11.13,
+            12.67,
+            13.05,
+            12.09,
+            12.03,
+            9.518,
+            9.196,
+            6.174
+          ],
+          "session": [
+            4.691,
+            8.125,
+            11.91,
+            12.31,
+            11.7,
+            14.25,
+            11.09,
+            8.243,
+            7.671,
+            10.0
+          ]
+        }
+      },
+      "levels": {
+        "shrunk": {
+          "row": {
+            "10": 5.659,
+            "20": 14.21,
+            "30": 25.27,
+            "40": 37.94,
+            "50": 51.06,
+            "60": 63.09,
+            "70": 75.11,
+            "80": 84.69,
+            "90": 93.83,
+            "95": 97.17
+          },
+          "session": {
+            "10": 4.691,
+            "20": 12.88,
+            "30": 24.73,
+            "40": 37.04,
+            "50": 48.82,
+            "60": 62.99,
+            "70": 74.08,
+            "80": 82.43,
+            "90": 90.0,
+            "95": 95.76
+          }
+        }
+      },
+      "at_point": {
+        "human-guess": {
+          "row": 99.49,
+          "session": 99.38
+        },
+        "fixed-rounds": {
+          "row": 59.81,
+          "session": 53.86
+        },
+        "rounds-oracle": {
+          "row": 99.81,
+          "session": 99.91
+        },
+        "global-median": {
+          "row": 22.64,
+          "session": 17.34
+        }
+      },
+      "deciles": {
+        "edges": [
+          59.4,
+          106.8,
+          165.2,
+          242.6,
+          352.0,
+          533.4,
+          835.0,
+          1331.0,
+          2511.0
+        ],
+        "rows": [
+          156,
+          155,
+          156,
+          155,
+          156,
+          155,
+          155,
+          156,
+          155,
+          156
+        ],
+        "coverage80": {
+          "shrunk": [
+            100.0,
+            100.0,
+            96.79,
+            96.77,
+            99.36,
+            84.52,
+            65.16,
+            73.08,
+            79.35,
+            51.92
+          ],
+          "human-guess": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            94.87
+          ],
+          "fixed-rounds": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            40.65,
+            26.45,
+            23.72,
+            7.097,
+            0.0
+          ],
+          "rounds-oracle": [
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            100.0,
+            99.36,
+            99.35,
+            99.36
+          ],
+          "global-median": [
+            100.0,
+            100.0,
+            26.28,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
 }

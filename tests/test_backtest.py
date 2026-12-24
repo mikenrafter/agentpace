@@ -847,10 +847,16 @@ class ProjectPlans(unittest.TestCase):
         self.assertLess(text.index("## Whole sessions (oracle-structure)"), text.index(title))
         self.assertLess(text.index(title), text.index("## Locked holdout"))
         self.assertIn(
-            "This is the forward test of plan totals; the next section holds out projects "
-            "instead of weeks.",
+            "These sessions come from the weeks that chose the method; the forward test is the "
+            "locked holdout below, which scores whole sessions from later weeks once it has enough "
+            "of them. The next section holds out projects instead of weeks.",
             text,
         )
+        self.assertNotIn("This is the forward test of plan totals", text)
+        self.assertIn(
+            "Train on sessions that began in earlier weeks, test on sessions that began in ", text
+        )
+        self.assertIn("A session counts in the week it began, with every run it made later.", text)
         self.assertNotIn("This is the only direct test of plan totals.", text)
         section = text[text.index(title) : text.index("## Locked holdout")]
         self.assertIn(

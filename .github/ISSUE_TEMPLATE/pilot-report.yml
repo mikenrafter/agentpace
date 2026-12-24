@@ -1,0 +1,93 @@
+name: Pilot report
+description: Report your pilot cycles, including a cycle that did not help or a pilot you stopped.
+title: "Pilot report: "
+labels: ["pilot"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking part. The steps are in [docs/pilot.md](https://github.com/mohamedzhioua/agentpace/blob/main/docs/pilot.md). "It did not help" and stopping are results too.
+
+        **Paste only the numbers the CLI printed.** Issues are public. Leave out project, client and employer names. Never paste prompts, code, task ids, plan names, file paths, your `~/.agentpace/secret` file, or the forecast ledger (`~/.agentpace/forecasts.jsonl`).
+
+        The range is the plan total on the session clock. A one-run score is compared with its one task's row (agent run time) instead, and the `Forecast` line that `agentpace score` printed says so: report the numbers on that line. No allowance for the human part is added to either, so give any review, testing or decision time as your own figure, apart from the actual.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `agentpace --version`.
+      placeholder: agentpace 0.14.2
+    validations:
+      required: true
+  - type: dropdown
+    id: harness
+    attributes:
+      label: Harness
+      options:
+        - Claude Code
+        - Codex
+        - both
+        - other
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup time, in minutes
+      description: From starting the install to your first recorded forecast.
+      placeholder: "10"
+    validations:
+      required: true
+  - type: textarea
+    id: cycle1
+    attributes:
+      label: Cycle 1
+      description: The P50, P80 and P90 on the `Forecast` line that `agentpace score` printed, whether they are the plan total or one task, the actual, whether it came from `--session` or `--actual`, and the ISO week. Leave it empty if you stopped before any cycle.
+      value: |
+        Forecast (P50, P80, P90):
+        Compared with (plan total or one task):
+        Actual:
+        Source (--session or --actual):
+        ISO week:
+  - type: textarea
+    id: cycle2
+    attributes:
+      label: Cycle 2
+      description: The same for the second cycle, in a different ISO week. Leave it empty if you stopped after cycle 1.
+      value: |
+        Forecast (P50, P80, P90):
+        Compared with (plan total or one task):
+        Actual:
+        Source (--session or --actual):
+        ISO week:
+  - type: textarea
+    id: human
+    attributes:
+      label: The human part, if you timed it
+      description: Your own figure for review, testing and decisions after the agents finished, per cycle. Never folded into the actual.
+  - type: textarea
+    id: decision
+    attributes:
+      label: The planning decision it changed
+      description: Scope, how many agents, when to start, or another. If it changed none, write "none" and why.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Friction
+      description: What got in the way, from setup to scoring.
+  - type: dropdown
+    id: stopped
+    attributes:
+      label: Did you stop?
+      options:
+        - "no"
+        - yes, after cycle 1
+        - yes, before any cycle
+    validations:
+      required: true
+  - type: textarea
+    id: stopped_why
+    attributes:
+      label: If you stopped, why

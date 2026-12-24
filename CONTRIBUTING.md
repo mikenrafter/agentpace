@@ -27,6 +27,10 @@ You supply the file. The maintainer does the rest:
 
 Rows from an experimental adapter (Gemini CLI, OpenCode, Cline) fail "Validate data" until that adapter is verified. See [Verify an experimental adapter](#verify-an-experimental-adapter).
 
+## Try the pilot
+
+The pilot tests the forecasts on your own work: two forecast, work and actual cycles in different weeks, then a short report. agentpace sends nothing; the report is a public issue you write. It needs no data pull request. [docs/pilot.md](docs/pilot.md) gives the steps.
+
 ## Label your runs
 
 Metadata cannot tell a feature from a bug fix. Labels can: without them, bug fixes and refactors look like any other implementation run, so the `bugfix` and `refactor` cells stay thin until people label runs. Run `agentpace runs` to find a reference, then `agentpace label <ref> --kind bugfix`. Do this before `agentpace share`.

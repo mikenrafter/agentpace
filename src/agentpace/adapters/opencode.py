@@ -130,7 +130,7 @@ def _ms(value: Any) -> float | None:
 def _tokens(value: Any) -> int:
     """Input plus output plus reasoning. OpenCode stores input without cache reads and writes,
     and output without reasoning (`packages/opencode/src/session/session.ts:361-377`), so this is
-    the provider's input plus output, as the Claude Code and Codex rules count."""
+    the provider's input plus output, as the Claude Code rule counts."""
     if not isinstance(value, dict):
         return 0
     return sum(int(_number(value.get(key)) or 0) for key in ("input", "output", "reasoning"))

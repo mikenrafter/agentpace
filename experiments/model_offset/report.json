@@ -8,46 +8,560 @@
   "incumbent": "shrunk",
   "seed": 20261107,
   "data": {
-    "rows": 3430,
-    "latest_week": "2026-W45",
-    "sha256": "5db655b60824bb72d27d1032ac2c2952985fe1523635866fceb69ce8ca798a0a"
+    "rows": 5451,
+    "latest_week": "2026-W50",
+    "sha256": "b5fc011d54378bf4dd9ae989f63024ecbcd9dda1c8afa9ecae0f8b6e7dac3e71"
   },
   "selection_folds": 4,
-  "backtest_locked_status": "not enough data (no weeks after 2026-W45 yet)",
+  "backtest_locked_status": "ok",
   "locked": {
-    "status": "no weeks after 2026-W45 yet",
-    "folds": [],
+    "status": "ok",
+    "folds": [
+      {
+        "week": "2026-W46",
+        "train_rows": 3825,
+        "test_rows": 396,
+        "forecast_rows": 395
+      },
+      {
+        "week": "2026-W47",
+        "train_rows": 4221,
+        "test_rows": 321,
+        "forecast_rows": 313
+      },
+      {
+        "week": "2026-W48",
+        "train_rows": 4542,
+        "test_rows": 259,
+        "forecast_rows": 255
+      },
+      {
+        "week": "2026-W49",
+        "train_rows": 4801,
+        "test_rows": 359,
+        "forecast_rows": 352
+      },
+      {
+        "week": "2026-W50",
+        "train_rows": 5160,
+        "test_rows": 291,
+        "forecast_rows": 291
+      }
+    ],
     "affected": {
-      "rows": 0,
-      "sessions": 0,
-      "claude_code_rows": 0,
-      "claude_code_sessions": 0,
-      "cells": []
+      "rows": 7,
+      "sessions": 4,
+      "claude_code_rows": 7,
+      "claude_code_sessions": 4,
+      "cells": [
+        {
+          "harness": "claude-code",
+          "task_kind": "feature",
+          "risk": "normal",
+          "model": "claude-fable-5-2",
+          "rows": 2,
+          "sessions": 1
+        },
+        {
+          "harness": "claude-code",
+          "task_kind": "other",
+          "risk": "low",
+          "model": "claude-fable-5-2",
+          "rows": 3,
+          "sessions": 1
+        },
+        {
+          "harness": "claude-code",
+          "task_kind": "other",
+          "risk": "normal",
+          "model": "claude-fable-5-2",
+          "rows": 2,
+          "sessions": 2
+        }
+      ]
+    },
+    "beta": [
+      {
+        "week": "2026-W46",
+        "rows": 3778,
+        "s2": 1.344,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 1.089,
+            "se": 0.1133
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 0.1238,
+            "se": 0.205
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.6565,
+            "se": 0.1897
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.6453,
+            "se": 0.1056
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.162,
+            "se": 0.1093
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.2508,
+            "se": 0.1752
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.07008,
+            "se": 0.205
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.0294,
+            "se": 0.205
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.3104,
+            "se": 0.1258
+          }
+        ]
+      },
+      {
+        "week": "2026-W47",
+        "rows": 4173,
+        "s2": 1.321,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 0.9014,
+            "se": 0.1077
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.052,
+            "se": 0.1554
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.7643,
+            "se": 0.186
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.4808,
+            "se": 0.09876
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.369,
+            "se": 0.1034
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.32,
+            "se": 0.1733
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.08251,
+            "se": 0.2033
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.04183,
+            "se": 0.2033
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.1435,
+            "se": 0.1216
+          }
+        ]
+      },
+      {
+        "week": "2026-W48",
+        "rows": 4486,
+        "s2": 1.347,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 0.9314,
+            "se": 0.1077
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.098,
+            "se": 0.1377
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.7907,
+            "se": 0.1875
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.5507,
+            "se": 0.09782
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.384,
+            "se": 0.1024
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.3477,
+            "se": 0.1747
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.08749,
+            "se": 0.2052
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.04681,
+            "se": 0.2052
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.07661,
+            "se": 0.1201
+          }
+        ]
+      },
+      {
+        "week": "2026-W49",
+        "rows": 4741,
+        "s2": 1.4,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 0.8707,
+            "se": 0.1086
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.162,
+            "se": 0.135
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.7766,
+            "se": 0.1911
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.53,
+            "se": 0.09825
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.325,
+            "se": 0.1024
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.3443,
+            "se": 0.1765
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.08725,
+            "se": 0.2093
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.04657,
+            "se": 0.2093
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.08964,
+            "se": 0.1213
+          },
+          {
+            "model": "gpt-6.2-astra",
+            "beta": -0.07265,
+            "se": 0.2062
+          }
+        ]
+      },
+      {
+        "week": "2026-W50",
+        "rows": 5093,
+        "s2": 1.369,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 0.9374,
+            "se": 0.1026
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.29,
+            "se": 0.1172
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.7765,
+            "se": 0.1868
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.6176,
+            "se": 0.09098
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.201,
+            "se": 0.09451
+          },
+          {
+            "model": "gpt-5.6-terra",
+            "beta": -0.1147,
+            "se": 0.2102
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.2857,
+            "se": 0.1738
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.1952,
+            "se": 0.1982
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.03645,
+            "se": 0.2069
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.2261,
+            "se": 0.1145
+          },
+          {
+            "model": "gpt-6.2-astra",
+            "beta": -0.04242,
+            "se": 0.1824
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "beta": -0.4191,
+            "se": 0.1568
+          }
+        ]
+      }
+    ],
+    "tasks": {
+      "claude_code": {
+        "rows": 1555,
+        "sessions": 77,
+        "shrunk": {
+          "row": {
+            "coverage50": 51.06,
+            "coverage80": 84.69,
+            "coverage90": 93.83,
+            "width": 4.499,
+            "pinball": 964.2
+          },
+          "session": {
+            "coverage50": 48.82,
+            "coverage80": 82.43,
+            "coverage90": 90.0,
+            "width": 4.505,
+            "pinball": 1091.0
+          }
+        },
+        "model-offset-v1": {
+          "row": {
+            "coverage50": 50.87,
+            "coverage80": 85.34,
+            "coverage90": 93.95,
+            "width": 4.553,
+            "pinball": 963.8
+          },
+          "session": {
+            "coverage50": 48.53,
+            "coverage80": 82.89,
+            "coverage90": 91.36,
+            "width": 4.583,
+            "pinball": 1093.0
+          }
+        }
+      },
+      "affected_sessions": {
+        "rows": 88,
+        "sessions": 4,
+        "shrunk": {
+          "row": {
+            "coverage50": 39.77,
+            "coverage80": 76.14,
+            "coverage90": 85.23,
+            "width": 4.52,
+            "pinball": 1277.0
+          },
+          "session": {
+            "coverage50": 34.51,
+            "coverage80": 77.9,
+            "coverage90": 85.73,
+            "width": 4.687,
+            "pinball": 1330.0
+          }
+        },
+        "model-offset-v1": {
+          "row": {
+            "coverage50": 43.18,
+            "coverage80": 80.68,
+            "coverage90": 87.5,
+            "width": 4.583,
+            "pinball": 1337.0
+          },
+          "session": {
+            "coverage50": 37.85,
+            "coverage80": 81.82,
+            "coverage90": 87.69,
+            "width": 4.583,
+            "pinball": 1404.0
+          }
+        }
+      }
+    },
+    "intervals": {
+      "claude_code": [
+        -7.743,
+        16.16
+      ],
+      "affected_sessions": [
+        -44.7,
+        292.0
+      ]
+    },
+    "plans": {
+      "label": "oracle-structure",
+      "sessions": 67,
+      "shrunk": {
+        "row": {
+          "coverage50": 77.61,
+          "coverage80": 98.51,
+          "coverage90": 98.51,
+          "width": 3.279,
+          "pinball": 15250.0
+        },
+        "session": {
+          "coverage50": 77.61,
+          "coverage80": 98.51,
+          "coverage90": 98.51,
+          "width": 3.279,
+          "pinball": 15250.0
+        }
+      },
+      "model-offset-v1": {
+        "row": {
+          "coverage50": 79.1,
+          "coverage80": 98.51,
+          "coverage90": 98.51,
+          "width": 3.281,
+          "pinball": 15420.0
+        },
+        "session": {
+          "coverage50": 79.1,
+          "coverage80": 98.51,
+          "coverage90": 98.51,
+          "width": 3.281,
+          "pinball": 15420.0
+        }
+      }
+    },
+    "by_harness": {
+      "claude-code": {
+        "sessions": 77,
+        "rows": 1555,
+        "affected_rows": 7,
+        "affected_sessions": 4,
+        "shrunk": {
+          "pinball_row": 964.2,
+          "pinball_session": 1091.0,
+          "coverage80_session": 82.43
+        },
+        "model-offset-v1": {
+          "pinball_row": 963.8,
+          "pinball_session": 1093.0,
+          "coverage80_session": 82.89
+        }
+      },
+      "codex": {
+        "sessions": 51,
+        "rows": 51,
+        "affected_rows": 0,
+        "affected_sessions": 0,
+        "shrunk": {
+          "pinball_row": 1503.0,
+          "pinball_session": 1503.0,
+          "coverage80_session": 96.08
+        },
+        "model-offset-v1": {
+          "pinball_row": 1378.0,
+          "pinball_session": 1378.0,
+          "coverage80_session": 96.08
+        }
+      }
     }
   },
   "gates": {
     "G0": {
       "result": "fail",
-      "backtest_locked_status": "not enough data (no weeks after 2026-W45 yet)",
-      "affected_claude_code_sessions": 0,
-      "affected_claude_code_rows": 0
+      "backtest_locked_status": "ok",
+      "affected_claude_code_sessions": 4,
+      "affected_claude_code_rows": 7
     },
     "G1": {
-      "result": "not evaluable",
+      "result": "fail",
       "intervals": [
-        null,
-        null
+        [
+          -7.743,
+          16.16
+        ],
+        [
+          -44.7,
+          292.0
+        ]
       ]
     },
     "G2": {
-      "result": "not evaluable"
+      "result": "pass",
+      "coverage80": [
+        82.89,
+        82.43
+      ],
+      "coverage90": [
+        91.36,
+        90.0
+      ]
     },
     "G3": {
-      "result": "not evaluable"
+      "result": "pass",
+      "pinball": [
+        15420.0,
+        15250.0
+      ]
     },
     "G4": {
-      "result": "not evaluable",
-      "codex_rows": 0
+      "result": "pass",
+      "codex_rows": 51,
+      "pinball": [
+        1378.0,
+        1503.0
+      ]
     }
   },
   "decision": {

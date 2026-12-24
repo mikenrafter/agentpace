@@ -69,6 +69,75 @@ def _not_completed_by_harness(rows: Sequence[Row]) -> str:
     return ", ".join(parts)
 
 
+def bound_level(completed: int, not_completed: int) -> float | None:
+    """The quantile of the completed runs that marks one run in ten when every run that did not
+    complete is counted as longer than any completed run: 0.9(n+k)/n. None when it passes 1,
+    that is when more than one run in ten did not complete, or when no run completed."""
+    if completed == 0 or 9 * (completed + not_completed) > 10 * completed:
+        return None
+    return min(0.9 * (completed + not_completed) / completed, 1.0)
+
+
+def _p90_bound(rows: Sequence[Row]) -> str:
+    """Per harness, the completed runs' P90 and where it moves under that bound. Counts and the
+    completed runs' own quantiles only: nothing is modelled, and no forecast uses it."""
+    parts = []
+    for harness in est.outcome_summary(rows).by_harness:
+        values = sorted(
+            row["duration_s"]
+            for row in rows
+            if row["harness"] == harness.harness and row["outcome"] == "completed"
+        )
+        level = bound_level(len(values), harness.failed + harness.unknown)
+        if level is None:
+            parts.append(
+                f"{harness.harness} has no such mark, because more than one run in ten did not "
+                "complete"
+            )
+        else:
+            mark, bound = (render.duration(est.quantile(values, q)) for q in (0.9, level))
+            parts.append(f"{harness.harness} from {mark} to {bound}")
+    return "; ".join(parts)
+
+
+# The not-completed groups, in table order: outcome, whether the run made any tool call, label.
+_INCOMPLETE_GROUPS = (
+    ("failed", False, "zero-tool failures"),
+    ("failed", True, "failures with tool activity"),
+    ("unknown", False, "unknown outcome, zero-tool"),
+    ("unknown", True, "unknown outcome, with tool activity"),
+)
+
+
+def _incomplete_breakdown(rows: Sequence[Row]) -> str:
+    """The runs `_not_completed_by_harness` counts, split by outcome and tool activity.
+
+    Descriptive only: a group says how a run ended and whether it called a tool, never why. Every
+    harness lists all four groups, so they add up to its failed and unknown runs, and an empty group
+    shows 0 runs and `-` for each duration. Indented to sit inside the README's Limitations bullet.
+    """
+    lines = [
+        "| Harness | Group | Runs | Min | Median | Max |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    for harness in est.outcome_summary(rows).by_harness:
+        for outcome, tools, label in _INCOMPLETE_GROUPS:
+            values = sorted(
+                row["duration_s"]
+                for row in rows
+                if row["harness"] == harness.harness
+                and row["outcome"] == outcome
+                and (row["tool_calls"] > 0) == tools
+            )
+            if values:
+                spread = (values[0], est.quantile(values, 0.5), values[-1])
+                cells = " | ".join(render.duration(value) for value in spread)
+            else:
+                cells = "- | - | -"
+            lines.append(f"| {harness.harness} | {label} | {len(values):,} | {cells} |")
+    return "\n" + "\n".join(f"  {line}" for line in lines) + "\n  "
+
+
 # The timeline the README's quote example re-answers, passed as `--quoted` exactly as given.
 QUOTE_EXAMPLE = "3 months"
 
@@ -140,9 +209,41 @@ def values(
             "project_plan_gap": f"{held_low:+.0f} to {held_high:+.0f}",
         }
 
-    def spread(field: str) -> str:
-        values = [week[field] for week in weeks]
+    def spread(field: str, chosen: Sequence[dict[str, Any]] = weeks) -> str:
+        values = [week[field] for week in chosen]
         return f"{min(values):.0f}% to {max(values):.0f}%"
+
+    # The forward test: the shipped method on weeks after selection, in the headline's formats.
+    # Its whole-session figures carry no interval in the report, so they print without one.
+    locked = report["locked"]
+    forward = dict.fromkeys(
+        (
+            "locked_sessions",
+            "locked_plan_p50",
+            "locked_plan_p80",
+            "locked_plan_p90",
+            "locked_plan_width",
+            "locked_task_p80",
+            "locked_weekly_p80",
+        ),
+        "not available",
+    )
+    if locked["status"] == "ok":
+        locked_plan = locked["plans"]["agentpace"]
+        locked_ours = locked["tracks"]["pre-run"][winner]["session"]
+        locked_weeks = [w for w in report["splits"]["time"]["by_week"] if w["period"] == "locked"]
+        forward = {
+            # One whole-session forecast per qualifying session, so this counts the plan figures.
+            "locked_sessions": str(locked["qualifying_sessions"]),
+            "locked_plan_p50": f"{locked_plan['coverage50']:.0f}%",
+            "locked_plan_p80": f"{locked_plan['coverage80']:.0f}%",
+            "locked_plan_p90": f"{locked_plan['coverage90']:.0f}%",
+            "locked_plan_width": f"{locked_plan['width']:.1f}x",
+            "locked_task_p80": ci(
+                locked_ours["coverage80"], locked["intervals"]["coverage80"], 1, "%"
+            ),
+            "locked_weekly_p80": spread("coverage80_session", locked_weeks),
+        }
 
     def gap(name: str) -> str:
         low, high = found["rival_minus_ours"][name]
@@ -197,6 +298,7 @@ def values(
         "latest_week_sessions": str(latest["sessions"]),
         "selection_last_week": report["selection"]["last_week"],
         "locked_status": report["locked"]["status"],
+        **forward,
         "project_p80": project_p80,
         "project_top_harness": project_top_harness,
         "project_top_sessions": project_top_sessions,
@@ -204,6 +306,8 @@ def values(
         "contributor_split": contributor,
         "loss_count": str(len(report["losses"])),
         "not_completed_by_harness": _not_completed_by_harness(rows),
+        "p90_bound": _p90_bound(rows),
+        "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
         "example_output": _example_output(rows, plan_path),
         "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),

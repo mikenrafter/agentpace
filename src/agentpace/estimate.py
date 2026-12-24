@@ -241,6 +241,11 @@ class Model:
     rows_used: int
     rows_excluded: int
     outcomes: OutcomeSummary
+    # Bookkeeping for the `Rows:` line: ISO weeks of the completed runs the fit used, overall and
+    # latest by model. Nothing here is read to compute a range.
+    first_week: str
+    last_week: str
+    model_last_week: dict[str, str]
 
     def locate(self, query: Mapping[str, str | None]) -> Located:
         """Walk down the hierarchy as far as the query and the data allow."""
@@ -458,6 +463,11 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
             nodes[key[:level]].pairs.append((value, weight))
     for node in (root, *nodes.values()):
         node.pool = Pool.build(node.pairs)
+    weeks = [row["week"] for row in usable]
+    latest: dict[str, str] = {}
+    for row in usable:
+        if row["model"] not in latest or row["week"] > latest[row["model"]]:
+            latest[row["model"]] = row["week"]
     return Model(
         method=chosen,
         path=path[:depth],
@@ -469,6 +479,9 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
         rows_used=len(usable),
         rows_excluded=len(rows) - len(usable),
         outcomes=outcomes,
+        first_week=min(weeks),
+        last_week=max(weeks),
+        model_last_week=latest,
     )
 
 
@@ -482,6 +495,9 @@ class Task:
     depends_on: tuple[str, ...] = ()
     # The plan's risk as written, kept to say when the lookup used another; None when omitted.
     risk_given: str | None = None
+    # True when the written model was read as its public family, to say so in a warning.
+    # Left out of equality: it changes no lookup, so `compare` still sees the same tasks.
+    model_as_family: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -537,6 +553,12 @@ class PlanRange:
     draws: int
     seed: int
     warnings: tuple[str, ...]
+    # Weeks of the completed runs the fit used, and the latest week of each model the plan names
+    # (None for a model with no completed run). Weeks, never an age, so the text does not change
+    # with the calendar.
+    rows_first_week: str | None = None
+    rows_last_week: str | None = None
+    model_last_week: dict[str, str | None] = field(default_factory=dict)
     human: HumanPart = HumanPart()
     outcomes: OutcomeSummary = OutcomeSummary()
 
@@ -650,6 +672,12 @@ def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located
             "everything else normal), not how hard or how reversible the work is, so each took "
             "the risk recorded for its kind. Pass --use-risk to look the values up as written."
         )
+    families = [f"{task.id} ({task.model})" for task in tasks if task.model_as_family]
+    if families:
+        notes.append(
+            f"model read as its public family for {', '.join(families)}: rows store the family, "
+            "so a dated, dotted or provider-prefixed id is looked up under it."
+        )
     return notes
 
 
@@ -662,6 +690,19 @@ def estimate(
     human: HumanPart | None = None,
 ) -> PlanRange:
     """Simulate a plan. Every result is a range, so no single number can be misread as a promise."""
+    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human)
+    return plan
+
+
+def simulate(
+    model: Model,
+    tasks: Sequence[Task],
+    agent_cap: int,
+    draws: int = DEFAULT_DRAWS,
+    seed: int = DEFAULT_SEED,
+    human: HumanPart | None = None,
+) -> tuple[PlanRange, list[float]]:
+    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
     if agent_cap < 1:
         raise ValueError("agent_cap must be at least 1")
     if not tasks:
@@ -755,7 +796,7 @@ def estimate(
         )
     path, path_count = max(paths.items(), key=lambda item: (item[1], item[0]))
     total_p50, total_p80, total_p90 = (quantile(totals, q) for q in QUANTILES)
-    return PlanRange(
+    plan = PlanRange(
         p50=total_p50,
         p80=total_p80,
         p90=total_p90,
@@ -775,6 +816,29 @@ def estimate(
         warnings=tuple(notes),
         human=human or HumanPart(),
         outcomes=model.outcomes,
+        rows_first_week=model.first_week,
+        rows_last_week=model.last_week,
+        model_last_week={
+            name: model.model_last_week.get(name)
+            for name in dict.fromkeys(task.model for task in tasks)
+            if name is not None
+        },
+    )
+    return plan, totals
+
+
+def cell_distribution(
+    model: Model, query: Mapping[str, str | None], draws: int, rng: random.Random
+) -> list[float]:
+    """Simulated durations for one task in a new session, sorted."""
+    cell = model.locate(query)
+    effects = model.session_effects
+    shared = rng.choices(effects, k=draws) if effects else [0.0] * draws
+    noise = cell.pool.draw(rng, draws)
+    spread = math.sqrt(cell.v)
+    return sorted(
+        _clamped_exp(cell.mu + rng.gauss(0.0, spread) + b + e)
+        for b, e in zip(shared, noise, strict=True)
     )
 
 
@@ -782,15 +846,7 @@ def cell_quantiles(
     model: Model, query: Mapping[str, str | None], draws: int, rng: random.Random
 ) -> tuple[float, float, float]:
     """P50/P80/P90 for one task in a new session. Used by the backtest."""
-    cell = model.locate(query)
-    effects = model.session_effects
-    shared = rng.choices(effects, k=draws) if effects else [0.0] * draws
-    noise = cell.pool.draw(rng, draws)
-    spread = math.sqrt(cell.v)
-    values = sorted(
-        _clamped_exp(cell.mu + rng.gauss(0.0, spread) + b + e)
-        for b, e in zip(shared, noise, strict=True)
-    )
+    values = cell_distribution(model, query, draws, rng)
     p50, p80, p90 = (quantile(values, q) for q in QUANTILES)
     return p50, p80, p90
 
@@ -800,8 +856,11 @@ def tasks_from_json(document: Any, use_risk: bool = False) -> tuple[list[Task], 
 
     A task's risk is looked up as written only where the rows can record that kind at that risk;
     any other value, and an omitted one, takes the kind's recorded risk. `use_risk=True` keeps
-    every written value. The rule lives here, at the plan boundary, never in `fit` or `locate`."""
-    from agentpace import schema
+    every written value. The rule lives here, at the plan boundary, never in `fit` or `locate`.
+
+    A model is looked up under its public family, as rows store it, when the written string has
+    one; a string with no known family is looked up as written. Plan boundary only, like risk."""
+    from agentpace import ingest, schema
 
     if not isinstance(document, dict) or not isinstance(document.get("tasks"), list):
         raise ValueError('a plan is an object with a "tasks" list')
@@ -832,15 +891,19 @@ def tasks_from_json(document: Any, use_risk: bool = False) -> tuple[list[Task], 
         model = item.get("model")
         if model is not None and not isinstance(model, str):
             raise ValueError(f"{where}: model must be a string")
+        written = item.get("model", plan_model)
+        family = None if written is None else ingest.normalize_model(written)
+        as_family = family is not None and family not in ("other", written)
         tasks.append(
             Task(
                 id=str(item["id"]),
                 kind=kind,
                 risk=risk,
                 size=size,
-                model=item.get("model", plan_model),
+                model=family if as_family else written,
                 depends_on=tuple(str(dependency) for dependency in dependencies),
                 risk_given=given,
+                model_as_family=as_family,
             )
         )
     return tasks, cap

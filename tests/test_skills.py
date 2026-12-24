@@ -20,7 +20,7 @@ BANNED_PHRASES = (
 # Frozen metadata for legacy upstream skills; the local agentpace manual is owner-controlled.
 FRONTMATTER_SHA256 = {
     "agentpace": "3f02102b892709e3efe2c3fff82a667c7260aad4f90a9303935f347b498a4a78",
-    "pace-estimate": "2a4b537c5bc641c361d5e5a28adfb9b012271f55648f75ae9ee209c6aa9659c1",
+    "pace-estimate": "a2b9fb58002cb77bb4acfa0662f5557090611176f3c3dca560e91e74273d135c",
     "pace-log": "54ce957cb94429ad5e5231de7518cc78d4c6366d918781930ee56fa865292c36",
     "pace-share": "88e3a79cf3c323e431ddcc46d4aa848332b6e72cc2e9660d7eafb15e8ac4abc4",
 }
@@ -173,7 +173,10 @@ class Skills(unittest.TestCase):
                 self.assertEqual(digest, FRONTMATTER_SHA256[path.parent.name])
 
     def test_skill_texts_carry_no_banned_phrase(self):
-        paths = sorted(path for path in SKILLS.rglob("*") if path.is_file())
+        # Every text file under skills/; the plugin's icon is the one image.
+        paths = sorted(
+            path for path in SKILLS.rglob("*") if path.is_file() and path.suffix != ".png"
+        )
         self.assertTrue(paths)
         for path in paths:
             text = path.read_text(encoding="utf-8")
@@ -273,11 +276,19 @@ class Skills(unittest.TestCase):
         self.assertIn("do not go on to `--write`", text)
         self.assertIn("a record that cannot be read", text)
 
-    def test_the_smoke_check_names_eight_prompts_and_the_idle_cap_line(self):
+    def test_the_cycle_leaves_the_session_the_actual_and_the_record_to_the_user(self):
+        # The fork-owned agentpace manual has its own workflow; upstream wording
+        # assertions apply only to the upstream-owned pace-estimate skill.
+        estimate = (SKILLS / "pace-estimate" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Only when the user asks", estimate)
+        self.assertIn("never one you pick, not even the latest one", estimate)
+        self.assertIn("never one you worked out", estimate)
+
+    def test_the_smoke_check_names_nine_prompts_and_the_idle_cap_line(self):
         text = (REPO / "docs" / "skill-smoke.md").read_text(encoding="utf-8")
         section = text.split("## The prompts", 1)[1].split("\n## ", 1)[0]
         labels = re.findall(r"^- \*\*(\d+b?)\. ", section, re.MULTILINE)
-        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8"])
+        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8", "9"])
         self.assertIn("the `Idle cap:` line when the CLI printed one", text)
         self.assertIn("Idle cap:", section)
         items = dict(re.findall(r"^- \*\*(\d+b?)\. (.*)$", section, re.MULTILINE))
@@ -293,6 +304,10 @@ class Skills(unittest.TestCase):
         self.assertIn("not published rows", items["8"])
         self.assertIn("agentpace: runs.jsonl has no recorded idle cap", items["8"])
         self.assertIn("no `--write`", items["8"])
+        self.assertIn('`--record --plan-name "billing API"`', items["9"])
+        self.assertIn("it asks which session did the work", items["9"])
+        self.assertIn("agentpace: that session ran before the forecast was issued", items["9"])
+        self.assertIn("Five turns of one session", items["9"])
         self.assertIn("the P80 alone is enough", text)
         self.assertIn(
             "it says that the result is rough and that it is not the CLI's range",
@@ -308,7 +323,12 @@ class Skills(unittest.TestCase):
                     "not even to set it against the human part",
                     text,
                 )
-                self.assertIn('own words, "the agent time", stay inside the block', text)
+                self.assertIn(
+                    'Never say the human part is "not included", "left out" or "excluded"', text
+                )
+                self.assertNotIn("the agent time", text)
+                self.assertIn("or to count it on top", text)
+                self.assertIn("call them agent run time, not the session clock", text)
         estimate = (SKILLS / "pace-estimate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("Do not derive a number for the human part from the total", estimate)
         self.assertNotIn("from the agent time", estimate)
@@ -317,6 +337,13 @@ class Skills(unittest.TestCase):
             "or say it covers, agent time, agent work, active time, working time or effort",
             smoke,
         )
+        self.assertIn("or to count it on top, fails", smoke)
+        self.assertIn("gate prompts 1, 3, 5, 6 and 7", smoke)
+
+    def test_the_portable_prompt_names_that_total_not_agent_time(self):
+        text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")
+        self.assertIn("Do not derive it from that total", text)
+        self.assertNotIn("agent time", text)
 
 
 class Marketplace(unittest.TestCase):
@@ -325,15 +352,16 @@ class Marketplace(unittest.TestCase):
         self.manifest = json.loads(path.read_text(encoding="utf-8"))
 
     def entry(self):
+        # The second entry is the opt-in hooks plugin, tested in test_hooks_plugin.
         plugins = self.manifest["plugins"]
-        self.assertEqual(len(plugins), 1)
+        self.assertEqual(len(plugins), 2)
         return plugins[0]
 
     def test_the_marketplace_names_itself_and_its_owner(self):
         self.assertEqual(self.manifest["name"], "agentpace")
         self.assertEqual(self.manifest["owner"]["name"], "mohamedzhioua")
 
-    def test_it_lists_one_plugin_served_from_the_repository_root(self):
+    def test_the_first_plugin_is_served_from_the_repository_root(self):
         entry = self.entry()
         self.assertEqual(entry["name"], "agentpace")
         self.assertEqual(entry["source"], "./")
@@ -363,6 +391,86 @@ class Marketplace(unittest.TestCase):
                 for phrase in BANNED_PHRASES:
                     with self.subTest(level=level, phrase=phrase):
                         self.assertNotIn(phrase.lower(), description.lower())
+
+
+class PluginDirectory(unittest.TestCase):
+    # The skills folder is the plugin submitted to Anthropic's plugin directory.
+    def setUp(self):
+        path = SKILLS / ".claude-plugin" / "plugin.json"
+        self.manifest = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_the_manifest_has_exactly_the_ruled_fields(self):
+        self.assertEqual(
+            set(self.manifest),
+            {
+                "name",
+                "version",
+                "description",
+                "author",
+                "homepage",
+                "repository",
+                "license",
+                "keywords",
+                "skills",
+            },
+        )
+        self.assertEqual(self.manifest["name"], "agentpace")
+        self.assertEqual(self.manifest["author"], {"name": "mohamedzhioua"})
+        self.assertEqual(self.manifest["homepage"], "https://github.com/mohamedzhioua/agentpace")
+        self.assertEqual(self.manifest["repository"], "https://github.com/mohamedzhioua/agentpace")
+        self.assertEqual(self.manifest["license"], "MIT")
+        self.assertEqual(self.manifest["keywords"], ["estimation", "forecasting", "planning"])
+        self.assertEqual(self.manifest["skills"], ".")
+
+    def test_the_version_matches_the_package(self):
+        from agentpace import __version__
+
+        self.assertEqual(self.manifest["version"], __version__)
+
+    def test_the_description_is_the_marketplace_entry_s(self):
+        path = REPO / ".claude-plugin" / "marketplace.json"
+        marketplace = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(self.manifest["description"], marketplace["plugins"][0]["description"])
+
+    def test_no_file_in_the_plugin_reaches_256_kib(self):
+        paths = sorted(path for path in SKILLS.rglob("*") if path.is_file())
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=str(path.relative_to(SKILLS))):
+                self.assertLess(path.stat().st_size, 256 * 1024)
+
+    def test_the_icon_is_a_square_png_of_512_to_2048_px(self):
+        path = SKILLS / ".claude-plugin" / "icon.png"
+        self.assertTrue(path.is_file(), f"{path.relative_to(REPO)} is missing")
+        data = path.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(data[12:16], b"IHDR")
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        self.assertEqual(width, height)
+        self.assertTrue(512 <= width <= 2048, width)
+
+    def test_no_file_in_the_plugin_runs_a_package_launcher(self):
+        # An unpinned launcher blocks a listing; `uv tool install` and `pipx install` are not ones.
+        launcher = re.compile(r"\buvx\b|\bnpx\b|\bpipx run\b|\buv run\b")
+        paths = sorted(p for p in SKILLS.rglob("*") if p.is_file() and p.suffix != ".png")
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=str(path.relative_to(SKILLS))):
+                self.assertIsNone(launcher.search(path.read_text(encoding="utf-8")))
+
+    def test_the_readme_discloses_what_runs_and_that_nothing_is_sent(self):
+        text = (SKILLS / "README.md").read_text(encoding="utf-8")
+        prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+        self.assertGreaterEqual(len(prose.split()), 40)
+        self.assertIn("new JSON file", prose)
+        self.assertIn("Nothing is sent anywhere", prose)
+        self.assertIn("No hook, MCP server or script ships in this plugin", prose)
+        self.assertIn("pipx install agentpace", prose)
+        self.assertIn("~/.agentpace", prose)
+        for name in EXPECTED:
+            with self.subTest(skill=name):
+                self.assertIn(f"`{name}`", prose)
 
 
 class PluginRoute(unittest.TestCase):

@@ -23,7 +23,7 @@ copyright are unchanged; the bundled upstream data retains its own license.
 
 **Stop estimating agent work in human weeks.** agentpace answers "how long will this take?" from measured agent runs: a P50/P80/P90 range, with the human part (review, testing, decisions) stated on its own line and never derived from agent time.
 
-![A speech bubble, dashed and fading, holds a wall calendar shedding blank pages. Beside it a solid stopwatch, its hand a terminal cursor, is measured by two small cursor robots with a tape measure.](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/hero.webp)
+![A dashed speech bubble holds a faded calendar that asks '3 weeks?' and sheds its pages. Beside it, two small terminal-cursor robots hold up a solid stopwatch whose dial shows a range marked P50, P80 and P90, its hand on P80.](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/hero.svg)
 
 [![CI](https://github.com/mohamedzhioua/agentpace/actions/workflows/ci.yml/badge.svg)](https://github.com/mohamedzhioua/agentpace/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -40,24 +40,25 @@ uvx agentpace estimate --example
 
 ```text
 <!-- claim:example_output -->
-Plan total on the session clock: P50 2.4 h, P80 5.9 h, P90 9.0 h
+Plan total on the session clock: P50 1.7 h, P80 3.8 h, P90 5.9 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
-Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State it separately; do not derive it from the agent time.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task          P50        P80        P90  critical  cell (n)
-schema     30 min     85 min      2.5 h     100%  feature x normal x claude-opus-5-5 (n=205)
-api        30 min     87 min      2.5 h      53%  feature x normal x claude-opus-5-5 (n=205)
-ui         30 min     86 min      2.6 h      47%  feature x normal x claude-opus-5-5 (n=205)
-docs         72 s      6 min     13 min      18%  docs x normal x claude-opus-5-5 (n=0)
-review      3 min      8 min     13 min      82%  review x low x claude-opus-5-5 (n=1255)
+schema     24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
+api        24 min     61 min      1.7 h      53%  feature x normal x claude-opus-5-5 (n=502)
+ui         24 min     61 min      1.7 h      47%  feature x normal x claude-opus-5-5 (n=502)
+docs         67 s      5 min     11 min      18%  docs x normal x claude-opus-5-5 (n=0)
+review      3 min      8 min     13 min      82%  review x low x claude-opus-5-5 (n=1943)
 
 Critical path: schema -> ui -> review (longest in 47% of simulations)
-Effective parallelism at cap 3: 0.90 (from 29 sessions). Throughput set the total in 76% of simulations.
-Method: shrunk. 3383 runs, 47 not completed so excluded. 20000 simulations, seed 20261107.
-Not completed, by harness: claude-code 13 of 3219 (0.4%; 3 failed, 10 unknown), codex 34 of 211 (16.1%; 33 failed, 1 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Effective parallelism at cap 3: 0.94 (from 51 sessions). Throughput set the total in 75% of simulations.
+Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
+Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
 
 Warnings:
-  - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=21); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (21).
+  - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
 <!-- /claim -->
 ```
 
@@ -86,6 +87,8 @@ To estimate your own, write a plan like it and run `agentpace estimate plan.json
 - **The human part** (review, testing, decisions, waiting between agent turns) is not measured, and no allowance for it is added. It stays on its own line, and agentpace never derives it from agent time.
 - **`cell (n)`** is the group of recorded runs a task falls in, by kind, risk and model, and how many runs it holds. **`critical`** is the share of simulations in which the task was on the longest chain of dependent tasks.
 - **Effective parallelism** is work divided by elapsed time, learned from recorded sessions at the plan's agent cap. It can be below 1, because a session's clock includes the time between runs.
+- **`Rows:`** gives the weeks of the completed runs the range was learned from, and the latest week with a completed run of each model the plan names, so you can see how old the data behind a model is.
+- **Your own runs beside the seed's** print in a block above `Warnings:`, unless you pass `--data` or `--example`, once your store holds a completed run the seed lacks in a cell the plan names. For each such cell the block gives the median of your completed runs and of the seed's. Each side shows its median from 30 runs; below that, only its count. The range above pools both and is not adjusted by it.
 - **Warnings** are part of the answer. When a task's cell has no or few recorded runs, one says so, what the range could not use (the kind, the risk level or the model) and where it leaned instead.
 
 ### In your agent
@@ -110,7 +113,9 @@ Ask an assistant how long a feature will take and it answers in human-team time,
 
 ![How long agent runs took, by task kind](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/run-ranges.svg)
 
-These are <!-- claim:completed -->3,383<!-- /claim --> completed agent runs: Claude Code subagent runs and Codex turns. Half finished within <!-- claim:overall_p50 -->2 min<!-- /claim -->, and one in ten took more than <!-- claim:overall_p90 -->20 min<!-- /claim -->. All of them come from one person so far, so read [Limitations](#limitations) before trusting any of this, and consider [contributing your runs](#contribute-your-runs): [issue #2](https://github.com/mohamedzhioua/agentpace/issues/2) is the standing call.
+These are <!-- claim:completed -->5,384<!-- /claim --> completed agent runs: Claude Code subagent runs and Codex turns. Half finished within <!-- claim:overall_p50 -->3 min<!-- /claim -->, and one in ten took more than <!-- claim:overall_p90 -->26 min<!-- /claim -->. All of them come from one person so far, so read [Limitations](#limitations) before trusting any of this, and consider [contributing your runs](#contribute-your-runs): [issue #2](https://github.com/mohamedzhioua/agentpace/issues/2) is the standing call.
+
+Whether the range helps anyone else plan is an open question. The [pilot](https://github.com/mohamedzhioua/agentpace/blob/main/docs/pilot.md) tests it on your own work: forecast, do the work, check the actual, twice. agentpace sends nothing. Sign up on [issue #68](https://github.com/mohamedzhioua/agentpace/issues/68).
 
 ## Does it fit your setup?
 
@@ -136,8 +141,8 @@ For the agent skills, use [In your agent](#in-your-agent): the `npx` command, or
 
 | Skill | Say this | You get |
 |---|---|---|
-| [`agentpace`](skills/agentpace/SKILL.md) | "How long will the billing feature take?", or "my manager says this is a 3-month project" | The work split into agent tasks, a measured P50/P80/P90 range with its critical path, the human part on its own line, and any quoted timeline shown beside it as unverified |
-| [`/pace-estimate`](skills/pace-estimate/SKILL.md) | `/pace-estimate plan.json`, or a task list | The same estimate for a plan you hand it |
+| [`agentpace`](skills/agentpace/SKILL.md) | "How long will the billing feature take?", or "my manager says this is a 3-month project" | The work split into agent tasks, a measured P50/P80/P90 range with its critical path, the human part on its own line, and any quoted timeline shown beside it as unverified. Ask it to record the forecast, and when you tell it in the same conversation that the work is done, it scores the forecast against the session you name or your own timed figure |
+| [`/pace-estimate`](skills/pace-estimate/SKILL.md) | `/pace-estimate plan.json`, or a task list | The same estimate for a plan you hand it, with the same record and score when you ask |
 | [`/pace-log`](skills/pace-log/SKILL.md) | `/pace-log`, "log my agent runs", "that run was a bug fix" | Your runs ingested into `~/.agentpace`, labels corrected, and the opt-in hook that logs each run as it finishes |
 | [`/pace-share`](skills/pace-share/SKILL.md) | `/pace-share`, only when you ask | The exact rows you could contribute, previewed first. It writes a file only after you say yes, and sends nothing |
 
@@ -153,30 +158,31 @@ agentpace estimate examples/quote-plan.json --quoted "3 months"
 
 ```text
 <!-- claim:quote_example_output -->
-Plan total on the session clock: P50 4.3 h, P80 10.3 h, P90 15.7 h
+Plan total on the session clock: P50 3.4 h, P80 7.2 h, P90 11.0 h
 Quoted: "3 months" (calendar time, as quoted; unverified, not converted)
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
-Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State it separately; do not derive it from the agent time.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task               P50        P80        P90  critical  cell (n)
-schema          30 min     85 min      2.5 h     100%  feature x normal x claude-opus-5-5 (n=205)
-importer        30 min     86 min      2.6 h      40%  feature x normal x claude-opus-5-5 (n=205)
-api             30 min     87 min      2.5 h      60%  feature x normal x claude-opus-5-5 (n=205)
-settings-ui     31 min     86 min      2.5 h      32%  feature x normal x claude-opus-5-5 (n=205)
-tests           38 min      2.1 h      3.8 h      68%  tests x normal x claude-opus-5-5 (n=2)
-review           3 min      8 min     13 min     100%  review x low x claude-opus-5-5 (n=1255)
+schema          24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
+importer        24 min     61 min      1.7 h      41%  feature x normal x claude-opus-5-5 (n=502)
+api             24 min     61 min      1.7 h      59%  feature x normal x claude-opus-5-5 (n=502)
+settings-ui     24 min     62 min      1.7 h      26%  feature x normal x claude-opus-5-5 (n=502)
+tests           42 min      2.0 h      3.5 h      74%  tests x normal x claude-opus-5-5 (n=3)
+review           3 min      8 min     13 min     100%  review x low x claude-opus-5-5 (n=1943)
 
-Critical path: schema -> importer -> tests -> review (longest in 40% of simulations)
-Effective parallelism at cap 3: 0.90 (from 29 sessions). Throughput set the total in 78% of simulations.
-Method: shrunk. 3383 runs, 47 not completed so excluded. 20000 simulations, seed 20261107.
-Not completed, by harness: claude-code 13 of 3219 (0.4%; 3 failed, 10 unknown), codex 34 of 211 (16.1%; 33 failed, 1 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Critical path: schema -> importer -> tests -> review (longest in 41% of simulations)
+Effective parallelism at cap 3: 0.94 (from 51 sessions). Throughput set the total in 77% of simulations.
+Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
+Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
 
 Warnings:
-  - cell tests x normal x claude-opus-5-5: n=2, effective n=2.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
+  - cell tests x normal x claude-opus-5-5: n=3, effective n=3.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
 <!-- /claim -->
 ```
 
-The quote is calendar time, as quoted, and nothing has checked it. The range is built from measured agent time on the session clock, which counts the gaps between runs up to the idle cap. The human part is stated apart, on its own line, and no allowance for it is added to either. The quote is shown beside the range, never converted into agent time or set against it.
+The quote is calendar time, as quoted, and nothing has checked it. The range is built from measured agent runs on the session clock, which counts the gaps between runs up to the idle cap. The human part is stated apart, on its own line, and no allowance for it is added to either. The quote is shown beside the range, never converted or set against it.
 
 ## Commands
 
@@ -185,58 +191,66 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace estimate <plan>` | P50, P80 and P90 for a plan, and the human part on its own line |
 | `agentpace estimate <plan> --review-capacity "4 PRs a day"` | The same, with your stated review capacity shown on its own line as yours: not measured, not applied to the range |
 | `agentpace estimate <plan> --data ~/.agentpace/runs.jsonl` | The same, from your own ingested runs only |
-| `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine to score later, with any timeline someone already quoted |
+| `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine, to score later or to cut at the time elapsed with `remaining`, with any timeline someone already quoted |
+| `agentpace estimate <plan> --tokens` | The same, with the plan's token range after it: input plus output tokens, a second target, never a duration or a cost |
+| `agentpace estimate <plan> --prs prs.json` | The same, with the waits of your own merged pull requests, from a file you exported with your own `gh`: calendar time, never added to the range |
+| `agentpace compare <plan-a> <plan-b>` | Two plans' P50, P80 and P90 side by side on the same data, with the difference: a scenario difference, not a proven saving |
+| `agentpace convert task-master tasks.json --kind feature` | Print a task-master task file as a plan for `estimate`, leaving out tasks marked done or cancelled. It reads ids, links and statuses, counts subtask lists without reading them, never reads titles, and writes nothing |
 | `agentpace ingest [path]` | Read local agent history into rows |
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |
 | `agentpace share` | Preview exact rows, or write a file to contribute |
-| `agentpace score [id]` | Score a recorded forecast against a session that started after it, or see how your forecasts held up |
+| `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
+| `agentpace remaining <id>` | Cut a recorded forecast at the time already elapsed in a session you name (`--session`) or at your own figure (`--elapsed`): the time left by P50, P80 and P90. Not a new forecast, and nothing is recorded |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
+| `agentpace plan-hint` | Print the note for a Claude Code `PreToolUse` hook on `ExitPlanMode`: when the plan or the conversation states or asks how long the work will take, it asks Claude for the measured P50, P80 and P90, not days, weeks or months of human-team time. It reads nothing, writes nothing, prints no estimate and always exits 0. Nothing runs it unless you install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin or add such a hook yourself |
 
 | Maintain | What it does |
 |---|---|
 | `agentpace backtest` | Regenerate the published evaluation |
 | `agentpace validate` | Check data files: the bundled seed by default; contributors pass `data/runs` |
 | `agentpace site` | Refresh the data inside the static page |
-| `agentpace claims` | Check every number in this README against the data |
+| `agentpace claims` | Rewrite every number between claim markers in this README and the portable prompt from the data and the backtest report. With `--check`, write nothing and exit 1 if any is stale |
 
-`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows.
+Every command and flag is in the [CLI reference](docs/cli.md), with the output formats, the exit codes and the files agentpace keeps.
+
+`agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows or, in Claude Code 2.1.275 or later, install the opt-in [`agentpace-hooks`](plugins/agentpace-hooks/README.md) plugin, which runs that hook and `plan-hint`: `/plugin install agentpace-hooks --marketplace mohamedzhioua/agentpace`. Use one of the two, not both, or the ingest runs twice.
 
 There is also a [leaderboard](https://mohamedzhioua.github.io/agentpace/) of median, P75 and P90 by model, kind and risk.
 
 ## Backtest: how often it is wrong
 
-**Bottom line.** On <!-- claim:plan_sessions -->56<!-- /claim --> held-out sessions, the whole-session P80 covered <!-- claim:plan_p80 -->80% (CI 70% to 91%)<!-- /claim --> and the P90 covered <!-- claim:plan_p90 -->91% (CI 84% to 98%)<!-- /claim -->. For a single task, the P80 covered <!-- claim:task_p80 -->77.7% (CI 71.4% to 83.8%)<!-- /claim -->, but the median miss of its P50 is <!-- claim:task_mdape -->78%<!-- /claim -->, so plan on the range, never the middle. Calibration drifts from week to week: per-session P80 coverage ran from <!-- claim:weekly_p80 -->66% to 86%<!-- /claim -->.
+**Bottom line.** On <!-- claim:plan_sessions -->64<!-- /claim --> held-out sessions, the whole-session P80 covered <!-- claim:plan_p80 -->81% (CI 70% to 91%)<!-- /claim --> and the P90 covered <!-- claim:plan_p90 -->91% (CI 83% to 97%)<!-- /claim -->. For a single task, the P80 covered <!-- claim:task_p80 -->80.7% (CI 75.0% to 86.2%)<!-- /claim -->, but the median miss of its P50 is <!-- claim:task_mdape -->76%<!-- /claim -->, so plan on the range, never the middle. Calibration drifts from week to week: per-session P80 coverage ran from <!-- claim:weekly_p80 -->66% to 86%<!-- /claim -->.
 
 Every number here comes from the published rows. `agentpace backtest` regenerates them, and CI fails if they drift. The headline scores Claude Code sessions, the population the method was chosen on. Codex is [scored on its own](docs/backtest.md#by-harness). The [full report](docs/backtest.md) has every split, every baseline and every loss.
 
-Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->not enough data (no weeks after 2026-W45 yet)<!-- /claim -->. Every interval below is a 95% bootstrap interval that resamples whole sessions.
+Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. A session counts in the week it began, with every run it made later. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->ok<!-- /claim -->. On <!-- claim:locked_sessions -->67<!-- /claim --> whole sessions from those weeks the P80 covered <!-- claim:locked_plan_p80 -->99%<!-- /claim --> and the P90 <!-- claim:locked_plan_p90 -->99%<!-- /claim -->; a single task's P80 covered <!-- claim:locked_task_p80 -->82.4% (CI 77.1% to 87.4%)<!-- /claim -->, and week by week it ran from <!-- claim:locked_weekly_p80 -->71% to 88%<!-- /claim -->. This is the forward test. Coverage above target is also a miss, on the cautious side: on those sessions the P50 covered <!-- claim:locked_plan_p50 -->78%<!-- /claim -->, and the P90 was typically <!-- claim:locked_plan_width -->3.3x<!-- /claim --> the P50. Every interval below is a 95% bootstrap interval that resamples whole sessions.
 
 <details>
 <summary>Every number, with intervals and baselines</summary>
 
-**Whole sessions.** Each of <!-- claim:plan_sessions -->56<!-- /claim --> later sessions with at least 5 completed runs was predicted from earlier weeks only. This is the forward test of plan totals. A second one, with whole projects held out, is listed under "Where it falls short" below.
+**Whole sessions.** Each of <!-- claim:plan_sessions -->64<!-- /claim --> later sessions with at least 5 completed runs was predicted from sessions that began in earlier weeks. These sessions come from the weeks that chose the method; the forward test above scores plan totals on the weeks after them. Another test, with whole projects held out, is listed under "Where it falls short" below.
 
 | Forecast | Target | Got |
 |---|---:|---:|
-| Session finished within P50 | 50% | <!-- claim:plan_p50 -->59% (CI 45% to 71%)<!-- /claim --> |
-| Session finished within P80 | 80% | <!-- claim:plan_p80 -->80% (CI 70% to 91%)<!-- /claim --> |
-| Session finished within P90 | 90% | <!-- claim:plan_p90 -->91% (CI 84% to 98%)<!-- /claim --> |
+| Session finished within P50 | 50% | <!-- claim:plan_p50 -->58% (CI 45% to 69%)<!-- /claim --> |
+| Session finished within P80 | 80% | <!-- claim:plan_p80 -->81% (CI 70% to 91%)<!-- /claim --> |
+| Session finished within P90 | 90% | <!-- claim:plan_p90 -->91% (CI 83% to 97%)<!-- /claim --> |
 
-P80 and P90 coverage land near target, but with this few sessions the intervals are wide, and so are the ranges: P90 is typically <!-- claim:plan_width -->2.7x<!-- /claim --> P50, and the median error of the P50 is <!-- claim:plan_mdape -->67%<!-- /claim -->. The test also uses information a real forecast would not have, namely the session's actual task list and peak concurrency, and real dependencies are not recorded. So it tests the throughput model, not dependency planning. Pinball loss on whole sessions is <!-- claim:plan_pinball -->19720 (CI 13260 to 28000)<!-- /claim --> seconds, against <!-- claim:naive_plan_pinball -->37990<!-- /claim --> for a sum of medians.
+P80 and P90 coverage land near target, but with this few sessions the intervals are wide, and so are the ranges: P90 is typically <!-- claim:plan_width -->2.7x<!-- /claim --> P50, and the median error of the P50 is <!-- claim:plan_mdape -->67%<!-- /claim -->. The test also uses information a real forecast would not have, namely the session's actual task list and peak concurrency, and real dependencies are not recorded. So it tests the throughput model, not dependency planning. Pinball loss on whole sessions is <!-- claim:plan_pinball -->19210 (CI 12930 to 27060)<!-- /claim --> seconds, against <!-- claim:naive_plan_pinball -->36450<!-- /claim --> for a sum of medians.
 
 **Single tasks.** On the time split, with each session counting equally:
 
 | Method | P80 coverage (target 80%) | Pinball loss (lower is better) | Its pinball minus agentpace's |
 |---|---:|---:|---:|
-| agentpace (`<!-- claim:winner -->shrunk<!-- /claim -->`) | <!-- claim:task_p80 -->77.7% (CI 71.4% to 83.8%)<!-- /claim --> | <!-- claim:task_pinball -->1047 (CI 831 to 1316)<!-- /claim --> | n/a |
-| Fixed 3 minutes per round | n/a | <!-- claim:rounds_pinball -->1308<!-- /claim --> | <!-- claim:rounds_pinball_gap -->+75 to +467<!-- /claim --> |
-| Global median | n/a | <!-- claim:median_pinball -->1719<!-- /claim --> | <!-- claim:median_pinball_gap -->+373 to +991<!-- /claim --> |
-| Naive human-time guess | n/a | <!-- claim:human_pinball -->7569<!-- /claim --> | <!-- claim:human_pinball_gap -->+5725 to +7439<!-- /claim --> |
+| agentpace (`<!-- claim:winner -->shrunk<!-- /claim -->`) | <!-- claim:task_p80 -->80.7% (CI 75.0% to 86.2%)<!-- /claim --> | <!-- claim:task_pinball -->981 (CI 802 to 1197)<!-- /claim --> | n/a |
+| Fixed 3 minutes per round | n/a | <!-- claim:rounds_pinball -->1194<!-- /claim --> | <!-- claim:rounds_pinball_gap -->+36 to +410<!-- /claim --> |
+| Global median | n/a | <!-- claim:median_pinball -->1628<!-- /claim --> | <!-- claim:median_pinball_gap -->+380 to +948<!-- /claim --> |
+| Naive human-time guess | n/a | <!-- claim:human_pinball -->7326<!-- /claim --> | <!-- claim:human_pinball_gap -->+5576 to +7241<!-- /claim --> |
 
 The human-time guess is a hand-written table, an assumption rather than a measurement. A difference interval wholly above zero means that baseline is worse at the 95% level.
 
-**Calibration is not stable from week to week.** That P80 coverage pools <!-- claim:weeks_tested -->4<!-- /claim --> test weeks, and the pooled figure hides misses in both directions. Week by week it ran from <!-- claim:weekly_p80 -->66% to 86%<!-- /claim --> with each session counting equally, and from <!-- claim:weekly_p80_row -->60% to 94%<!-- /claim --> with each run counting equally. In the latest week, <!-- claim:latest_week -->2026-W45<!-- /claim -->, it was <!-- claim:latest_week_p80 -->66%<!-- /claim --> per session and <!-- claim:latest_week_p80_row -->60%<!-- /claim --> per run, from only <!-- claim:latest_week_sessions -->8<!-- /claim --> sessions. Read the pooled P80 as an average over weeks, not a promise for any one week. The [week-by-week table](docs/backtest.md#time-split-week-by-week) has every fold.
+**Calibration is not stable from week to week.** That P80 coverage pools <!-- claim:weeks_tested -->4<!-- /claim --> test weeks, and the pooled figure hides misses in both directions. Week by week it ran from <!-- claim:weekly_p80 -->66% to 86%<!-- /claim --> with each session counting equally, and from <!-- claim:weekly_p80_row -->78% to 94%<!-- /claim --> with each run counting equally. In the last of those weeks, <!-- claim:latest_week -->2026-W45<!-- /claim -->, it was <!-- claim:latest_week_p80 -->86%<!-- /claim --> per session and <!-- claim:latest_week_p80_row -->80%<!-- /claim --> per run, from only <!-- claim:latest_week_sessions -->18<!-- /claim --> sessions. Read the pooled P80 as an average over weeks, not a promise for any one week. The [week-by-week table](docs/backtest.md#time-split-week-by-week) has every fold.
 
 ![P80 coverage by method](https://raw.githubusercontent.com/mohamedzhioua/agentpace/main/docs/assets/backtest-coverage.svg)
 
@@ -244,12 +258,12 @@ The human-time guess is a hand-written table, an assumption rather than a measur
 
 **Where it falls short.**
 
-- The median error on a single task is <!-- claim:task_mdape -->78%<!-- /claim -->. Use the range, not the middle.
-- Pooled, P80 coverage is <!-- claim:task_p80_row -->88.8%<!-- /claim --> when each run counts equally rather than each session, so the ranges are too wide for the small, fast runs that dominate the row count.
-- A global median beats agentpace on MAPE (<!-- claim:median_mape -->234%<!-- /claim --> against <!-- claim:task_mape -->494%<!-- /claim -->), and a sum of medians beats it on plan MAPE (<!-- claim:naive_plan_mape -->85%<!-- /claim --> against <!-- claim:plan_mape -->249%<!-- /claim -->), though that sum covers only <!-- claim:naive_plan_p80 -->5%<!-- /claim --> of sessions at P80. MAPE punishes the long tail of over-forecasts that honest ranges need.
-- The report lists <!-- claim:loss_count -->21<!-- /claim --> places where a baseline won. That list is generated, so it cannot be edited out.
-- On the project split, which runs over both harnesses and where the largest project, a <!-- claim:project_top_harness -->codex<!-- /claim --> one, holds <!-- claim:project_top_sessions -->137 of 212<!-- /claim --> held-out sessions, P80 coverage is <!-- claim:project_p80 -->88.9%<!-- /claim -->. The contributor split <!-- claim:contributor_split -->could not run (1 contributor)<!-- /claim -->.
-- The whole-session numbers above hold out later weeks, not codebases. With whole projects held out instead (<!-- claim:project_plan_sessions -->63<!-- /claim --> sessions across <!-- claim:project_plan_projects -->11<!-- /claim --> projects, each predicted from every run outside its project, later weeks included), the P80 covered <!-- claim:project_plan_p80 -->87% (CI 79% to 95%)<!-- /claim --> and the P90 <!-- claim:project_plan_p90 -->95% (CI 89% to 100%)<!-- /claim -->, and the 95% interval for a sum of medians' pinball loss minus agentpace's is <!-- claim:project_plan_gap -->-7019 to +27430<!-- /claim -->; only an interval wholly above zero shows that baseline to be worse. It is a retrospective check on <!-- claim:contributors -->1<!-- /claim --> contributor's projects, and it never chooses the method. The [report](docs/backtest.md#whole-sessions-projects-held-out-oracle-structure) has each project on its own.
+- The median error on a single task is <!-- claim:task_mdape -->76%<!-- /claim -->. Use the range, not the middle.
+- Pooled, P80 coverage is <!-- claim:task_p80_row -->89.8%<!-- /claim --> when each run counts equally rather than each session, so the ranges are too wide for the small, fast runs that dominate the row count.
+- A global median beats agentpace on MAPE (<!-- claim:median_mape -->216%<!-- /claim --> against <!-- claim:task_mape -->436%<!-- /claim -->), and a sum of medians beats it on plan MAPE (<!-- claim:naive_plan_mape -->86%<!-- /claim --> against <!-- claim:plan_mape -->224%<!-- /claim -->), though that sum covers only <!-- claim:naive_plan_p80 -->5%<!-- /claim --> of sessions at P80. MAPE punishes the long tail of over-forecasts that honest ranges need.
+- The report lists <!-- claim:loss_count -->17<!-- /claim --> places where a baseline won. That list is generated, so it cannot be edited out.
+- On the project split, which runs over both harnesses and where the largest project, a <!-- claim:project_top_harness -->codex<!-- /claim --> one, holds <!-- claim:project_top_sessions -->137 of 298<!-- /claim --> held-out sessions, P80 coverage is <!-- claim:project_p80 -->83.4%<!-- /claim -->. The contributor split <!-- claim:contributor_split -->could not run (1 contributor)<!-- /claim -->.
+- The whole-session numbers above hold out later weeks, not codebases. With whole projects held out instead (<!-- claim:project_plan_sessions -->138<!-- /claim --> sessions across <!-- claim:project_plan_projects -->14<!-- /claim --> projects, each predicted from every run outside its project, later weeks included), the P80 covered <!-- claim:project_plan_p80 -->87% (CI 81% to 92%)<!-- /claim --> and the P90 <!-- claim:project_plan_p90 -->95% (CI 91% to 98%)<!-- /claim -->, and the 95% interval for a sum of medians' pinball loss minus agentpace's is <!-- claim:project_plan_gap -->+7541 to +20270<!-- /claim -->; only an interval wholly above zero shows that baseline to be worse. It is a retrospective check on <!-- claim:contributors -->1<!-- /claim --> contributor's projects, and it never chooses the method. The [report](docs/backtest.md#whole-sessions-projects-held-out-oracle-structure) has each project on its own.
 - The session-weighted design this project started with did not beat the simpler unweighted one, so the simpler one shipped. The selection rule was fixed before the first result. Scoring it on Claude Code sessions only was decided after a run with Codex rows pooled in had been seen, and that [pooled result](docs/backtest.md#pooled-for-the-record) is printed in the report.
 
 ## Privacy
@@ -309,14 +323,26 @@ Each of these does something better than agentpace:
 
 ## Limitations
 
-- **One person's workflow.** Every run comes from <!-- claim:contributors -->1<!-- /claim --> contributor, across <!-- claim:projects -->21<!-- /claim --> projects and <!-- claim:sessions -->293<!-- /claim --> sessions, from <!-- claim:first_week -->2026-W40<!-- /claim --> to <!-- claim:last_week -->2026-W45<!-- /claim -->. One project holds <!-- claim:top_project -->67%<!-- /claim --> of runs, and three sessions hold <!-- claim:top_sessions -->45%<!-- /claim -->. It includes heavy automated fan-out, so it may not resemble your setup.
+- **One person's workflow.** Every run comes from <!-- claim:contributors -->1<!-- /claim --> contributor, across <!-- claim:projects -->35<!-- /claim --> projects and <!-- claim:sessions -->436<!-- /claim --> sessions, from <!-- claim:first_week -->2026-W40<!-- /claim --> to <!-- claim:last_week -->2026-W50<!-- /claim -->. One project holds <!-- claim:top_project -->70%<!-- /claim --> of runs, and three sessions hold <!-- claim:top_sessions -->34%<!-- /claim -->. It includes heavy automated fan-out, so it may not resemble your setup.
 - **Not a model speed ranking.** People send harder work to stronger models, so a slower row may just mean harder tasks.
 - **`feature` means any implementation work.** Without reading prompts, metadata cannot separate features, bug fixes and refactors. Those kinds stay thin until people label runs.
 - **Retries are not separated.** A run's duration includes any test-fix loop inside it. `retries` counts errored tool results, a proxy, because a real retry cannot be seen without reading content, and no field that describes what happened in a run (`retries`, `tool_calls`, `tokens`, `outcome`) ever predicts a duration. Codex upkeep sessions (`compact`) are skipped; nothing else is split out.
 - **Pooled by kind, risk and model only.** A cell with fewer than 30 runs leans on broader cells, with a warning. Repository size is not recorded, and `size` is an edit count measured after the run, so neither can segment the published runs. Long integration work has no cell of its own. `risk` in the rows is the agent's role (review and research agents `low`, migration agents `high`, all else `normal`), and a plan's `risk` is read the same way, so marking a task `high` does not lengthen its range.
 - **Two harnesses, still one person.** The published rows hold Claude Code subagent runs and, since 0.6.0, Codex turns, all from the same contributor. Codex is scored on its own, never in the headline. Each Codex exec session is a single turn, so the session effect and the parallelism factor learn nothing from Codex, and a Codex plan borrows Claude Code's session structure. Gemini CLI, OpenCode and Cline have experimental adapters: built from each tool's source, not yet verified on real sessions, with no published rows (`validate` rejects them until each adapter is verified; [how to verify one](docs/verify-adapter.md)), and problems go in an [issue](https://github.com/mohamedzhioua/agentpace/issues). Other harnesses have no adapter.
 - **No human allowance, and short waits sit inside the clock.** The plan total is a forecast on the session clock, which counts agent runs and the gaps between them, each gap up to the idle cap (900 s in the published rows). So a wait on you shorter than that sits inside the total, a longer one is clipped at the cap, and no allowance for review, testing or decisions is added. Every estimate says so on its own lines and never derives the human part from agent time. `agentpace turns` measures your own wait per human turn from your main-session timestamps and keeps it on your machine. That is elapsed time, not effort, shown beside the range and never added to it.
-- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 13 of 3,219 (0.4%), codex 34 of 211 (16.1%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded.
+- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 28 of 5,184 (0.5%), codex 39 of 267 (14.6%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded. Counting every run that did not complete as longer than any completed run moves the mark that one run in ten exceeds: <!-- claim:p90_bound -->claude-code from 26 min to 27 min; codex has no such mark, because more than one run in ten did not complete<!-- /claim -->. The table below splits those runs by outcome and by tool activity, with the shortest, median and longest duration in each group. It is descriptive, not a diagnosis: a row keeps the outcome, never the reason, and the error text is never copied.
+  <!-- claim:incomplete_breakdown -->
+  | Harness | Group | Runs | Min | Median | Max |
+  |---|---|---:|---:|---:|---:|
+  | claude-code | zero-tool failures | 0 | - | - | - |
+  | claude-code | failures with tool activity | 6 | 3 min | 25 min | 38 min |
+  | claude-code | unknown outcome, zero-tool | 1 | 3 s | 3 s | 3 s |
+  | claude-code | unknown outcome, with tool activity | 21 | 4 s | 12 min | 77 min |
+  | codex | zero-tool failures | 10 | 3 s | 4 s | 6 s |
+  | codex | failures with tool activity | 27 | 43 s | 9 min | 2.0 h |
+  | codex | unknown outcome, zero-tool | 0 | - | - | - |
+  | codex | unknown outcome, with tool activity | 2 | 4 min | 4 min | 5 min |
+  <!-- /claim -->
 - **Size is not used by default.** Stored size is measured after a run, so it would leak the answer into the forecast.
 - **The transcript format is undocumented.** It may change, and Claude Code removes old transcripts, so run `agentpace ingest` regularly.
 - **Dependencies are untested.** The whole-session test cannot see real dependencies.
@@ -327,7 +353,7 @@ Each of these does something better than agentpace:
 PYTHONPATH=src python -m unittest discover -s tests -t .
 ```
 
-The tests need nothing installed. All the math is in [src/agentpace/estimate.py](src/agentpace/estimate.py). The reasoning behind the design is in [docs/DESIGN.md](docs/DESIGN.md).
+The tests need nothing installed. The fit and the plan simulation are in [src/agentpace/estimate.py](src/agentpace/estimate.py); the token range is in [src/agentpace/tokens.py](src/agentpace/tokens.py), and the cut that `remaining` makes is in [src/agentpace/forecasts.py](src/agentpace/forecasts.py). The reasoning behind the design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## License
 
