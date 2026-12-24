@@ -157,7 +157,15 @@ class Temp(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.history = self.root / "sessions"
-        patch = mock.patch.dict(os.environ, {"AGENTPACE_HOME": str(self.root / "home")})
+        # The fork lists learned observations as well as ingested rows. Keep both
+        # stores local to this fixture so real user history cannot supply a run ref.
+        patch = mock.patch.dict(
+            os.environ,
+            {
+                "AGENTPACE_HOME": str(self.root / "home"),
+                "AGENTPACE_STATE": str(self.root / "state"),
+            },
+        )
         patch.start()
         self.addCleanup(patch.stop)
         self.files = 0
