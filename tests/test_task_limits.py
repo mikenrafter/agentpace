@@ -95,7 +95,7 @@ class TaskLimits(unittest.TestCase):
             plan_state.load(self.plan)["tasks"][0]["allow_long"], "external review window"
         )
         self.assertEqual(
-            self.cli("plan", "done", self.plan, "owner-wait", "--took", "11000").returncode, 0
+            self.cli("plan", "done", self.plan, "owner-wait", "--took", "11000").returncode, 2
         )
 
     def test_custom_limit_and_task_json_cannot_bypass_admission(self):

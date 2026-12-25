@@ -107,7 +107,7 @@ class EstimatePanel(unittest.TestCase):
 
     def init(self, tasks, **fields):
         self.source.write_text(
-            json.dumps({"deliverable": "APK for thread panels", "tasks": tasks, **fields})
+            json.dumps({"deliverable": "APK for thread panels", "tasks": tasks, "timing_source": "legacy-import", **fields})
         )
         return self.cli("plan", "init", self.plan, "--from", self.source, "--at", EARLIEST)
 

@@ -94,6 +94,7 @@ def stats(rows: Sequence[Mapping[str, Any]], *, state: Path | None = None) -> di
     return {
         "n": len(scored),
         "n_estimated": len(estimated),
+        "n_missing_estimate": sum(not _estimated(r) and not r.get("ceiling_s") for r in scored),
         "mean_actual_s": mean_actual,
         "mean_pinball_s": mean_loss,
         "relative_loss": mean_loss / mean_actual if estimated and mean_actual else None,
@@ -211,7 +212,9 @@ def calibrate(
         "estimates": {
             "scored": sum(_scored(r) for r in in_window),
             "estimated": sum(_scored(r) and _estimated(r) for r in in_window),
+            "missing": sum(_scored(r) and not _estimated(r) and not r.get("ceiling_s") for r in in_window),
             "ceiling": sum(_scored(r) and bool(r.get("ceiling_s")) and not _estimated(r) for r in in_window),
+            "complete_dispatches": sum(_scored(r) and r.get("link_source") == "meta-run" and all(r["estimate"].get(q) is not None for q in ("p50", "p80")) for r in in_window),
             "linked_by_id": sum(_scored(r) and r.get("link_source") == "meta-run" and r.get("estimate_link") == "vigil-hold" for r in in_window),
             "sources": dict(sorted(Counter(r["estimate_source"] for r in in_window if _scored(r) and r.get("estimate_source")).items())),
         },
@@ -284,6 +287,10 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "Private: holds thread ids, transcript paths and vigil labels.",
         "",
     ]
+    for plan in report.get('plans', []):
+        lines.append(f"Plan {plan['path']}: critical-path time {plan['critical_path_s']:g}s; summed agent time {plan['summed_agent_s']:g}s.")
+    lines.append(f"Missing estimate: {report['estimates'].get('missing', 0)} runs (apart from hand-set ceilings).")
+    lines.append(f"Dispatches with P50/P80 and exact run ID: {report['estimates'].get('complete_dispatches', 0)} of {report['estimates']['scored']} scored runs.")
     if counts["executions"] == 0:
         return "\n".join(lines + ["No observations yet. Run `agentpace learn` first."]) + "\n"
 
@@ -429,6 +436,9 @@ def cmd_calibration(args: Any) -> int:
         raise ValueError(f"--top must be at least 1: {args.top}")
     state = Path(args.state) if args.state else paths.state_dir()
     report = calibrate(learn.read_store(state), now=now, window_s=window_s, top=args.top, state=state)
+    from agentpace import plan_state
+    report['plans'] = [dict(path=str(path), **plan_state.timing_totals(plan_state.load(path)))
+                       for path in getattr(args, 'plan', [])]
     text = json.dumps(report, indent=2) + "\n" if args.json else render_markdown(report)
     if args.out:
         target = Path(args.out)
@@ -445,6 +455,7 @@ def cmd_calibration(args: Any) -> int:
 
 def add_command(commands: Any) -> None:
     parser = commands.add_parser("calibration", help="estimates vs actuals per model and kind, for the weekly brief")
+    parser.add_argument("--plan", action="append", default=[], help="include completed-stage critical path and summed agent time for this plan (repeatable)")
     parser.add_argument("--since", default="7d", help="window of runs to judge, e.g. 7d, 12h, 2w (default: %(default)s)")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="print JSON")

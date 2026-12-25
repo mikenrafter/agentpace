@@ -429,6 +429,10 @@ def vigil_meta_line(result, model, kind):
 
 def cmd_estimate_run(args):
     from time import time
+    if getattr(args, 'receipt', None) and not getattr(args, 'run_id', None):
+        raise ValueError('--receipt requires --run-id from the dispatch result')
+    if getattr(args, 'run_id', None) and not _SHELL_WORD.fullmatch(args.run_id):
+        raise ValueError('run id must be one shell word')
     if args.vigil_meta and (args.json or args.expect_s):
         print('agentpace: --vigil-meta prints its own line; do not combine it with --json or --expect-s',file=sys.stderr)
         return 2
@@ -489,9 +493,16 @@ def cmd_estimate_run(args):
         result['research_history']=research.history(rows)
         result['confidence']='low'
         result['warning']=research.warning(result['research_history'])
+    if getattr(args, 'receipt', None):
+        from agentpace import dispatch_receipts
+        dispatch_receipts.create(args.receipt, run_id=args.run_id, estimate=result, model=args.model, kind=args.kind)
     if args.vigil_meta:
         if not result['reliable']: print(result['warning'],file=sys.stderr)
-        print(vigil_meta_line(result,args.model,args.kind))
+        flags=vigil_meta_line(result,args.model,args.kind)
+        if getattr(args, 'run_id', None):
+            if not _SHELL_WORD.fullmatch(args.run_id): raise ValueError('run id must be one shell word')
+            flags += ' --meta run=' + args.run_id
+        print(flags)
     elif args.expect_s:
         print(math.ceil(result['p80']-1e-9))
     elif args.json:
@@ -507,6 +518,8 @@ def cmd_estimate_run(args):
 
 def add_commands(commands):
     parser=commands.add_parser('estimate-run',help='local pilot: pre-run wall-time estimate')
+    parser.add_argument('--receipt',help='write an atomic dispatch receipt containing estimate and run ID')
+    parser.add_argument('--run-id',help='execution ID returned by dispatch; required with --receipt')
     parser.add_argument('--model',required=True)
     parser.add_argument('--kind',required=True)
     parser.add_argument('--brief')

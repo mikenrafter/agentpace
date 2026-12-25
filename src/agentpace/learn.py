@@ -931,7 +931,7 @@ def read_vigil(
         estimated = any(v is not None for v in quantiles.values())
         # A hold with the estimator's own quantiles was estimated; one with only `--expect-s` has a
         # hand-set ceiling, which is reported apart and never scored as a P80.
-        ceiling = None if estimated else _seconds(record.get("expect_s"))
+        ceiling = None if estimated or meta.get("no_estimate") else _seconds(record.get("expect_s"))
         observed = extend(
             row,
             key=("vigil", hold, label, row["start"]),

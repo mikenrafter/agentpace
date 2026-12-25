@@ -24,6 +24,7 @@ def load(path):
 
 
 def save(path,plan):
+    validate_event_times(plan)
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
     temporary=path.with_suffix('.tmp'); temporary.write_text(json.dumps(plan,indent=2)+'\n'); temporary.replace(path)
 
@@ -49,16 +50,26 @@ def create(path,plan,now=None,*,config=None,validate_estimates=True):
     plan_layout.normalize(plan)
     plan_layout.cache_workq(plan)
     plan.update(created_at=now,events=[],forecasts=[],outcomes=[])
-    for task in plan['tasks']: task.setdefault('status','todo')
+    plan.setdefault('timing_source','events' if validate_estimates else 'legacy-import')
+    for task in plan['tasks']:
+        if plan['timing_source']=='events' and any(key in task for key in ('started_at','ended_at','actual_s')):
+            raise ValueError('new plan stage times must come from start/done events, not typed fields')
+        task.setdefault('status','todo')
     save(path,plan)
     return plan
 
 
-def update(path,action,task_id,now=None,took=None):
+def update(path,action,task_id,now=None,took=None,receipt=None):
     now=time() if now is None else lr.epoch(now)
     with transaction(path) as plan:
+        if plan.get('timing_source')=='events' and took is not None:
+            raise ValueError('event-timed plans require start/done events; --took is not allowed')
         task=next((t for t in plan['tasks'] if t['id']==task_id),None)
         if not task: raise ValueError('unknown plan task')
+        if receipt:
+            if task.get('run_id') and task['run_id']!=receipt['run_id']:
+                raise ValueError('receipt belongs to a different dispatch')
+            task.update(run_id=receipt['run_id'],estimate=receipt['estimate'])
         if action=='start':
             if task.get('status','todo')!='todo': raise ValueError('only todo tasks can start')
             from agentpace import plan_layout
@@ -66,7 +77,7 @@ def update(path,action,task_id,now=None,took=None):
             effective = next(t for t in plan_layout.normalize(plan)["tasks"] if t["id"] == task_id)
             dependencies = [t for t in plan["tasks"] if t["id"] in effective.get("depends_on", [])]
             if any(t.get('status')!='done' for t in dependencies): raise ValueError('task dependencies are not done')
-            task.update(status='running',started_at=now)
+            task.update(status='running',started_at=now,actual_source='plan-events')
             plan.setdefault('started_at',now)
         elif action=='done':
             if task.get('status')=='done': return copy.deepcopy(task)
@@ -74,9 +85,10 @@ def update(path,action,task_id,now=None,took=None):
             if start is None: raise ValueError('task needs start or --took')
             actual=now-start if took is None else float(took)
             if actual<0: raise ValueError('negative task duration')
-            task.update(status='done',started_at=start,ended_at=now,actual_s=actual)
+            task.update(status='done',started_at=start,ended_at=now,actual_s=actual,actual_source='plan-events')
         else: raise ValueError('unknown task action')
-        plan['events'].append(dict(action=action,task=task_id,at=now))
+        plan['events'].append(dict(action=action,task=task_id,at=now,run_id=task.get('run_id')))
+        plan['timing']=timing_totals(plan)
         result=copy.deepcopy(task)
     return result
 
@@ -176,7 +188,8 @@ def sync_ledger(path,ledger):
             if end<start: continue
             task.update(status='done',started_at=start,ended_at=end,actual_s=end-start,actual_source='vigil-ledger')
             plan.setdefault('started_at',start)
-            plan['events'].append(dict(action='ledger-done',task=task_id,at=end,ledger_id=lr.identity((record.get('hold'),record.get('label'),start))))
+            plan['events'].append(dict(action='ledger-done',task=task_id,at=end,started_at=start,ended_at=end,ledger_id=lr.identity((record.get('hold'),record.get('label'),start))))
+            plan['timing']=timing_totals(plan)
             closed+=1
     return dict(closed=closed)
 
@@ -220,6 +233,10 @@ def cmd_plan(args):
 
     config=task_limits.load_config(args.config)
     action=args.plan_action
+    if action=='complete-run':
+        from agentpace import dispatch_receipts
+        print(json.dumps(dispatch_receipts.complete(path),indent=2))
+        return 0
     publish = action != 'show' and t3_panels.connected()
     prior_events = None
     if publish and action in ('done', 'deliver'):
@@ -253,12 +270,24 @@ def cmd_plan(args):
             config=config,
             workq_session=args.workq_session,
         )
-    elif action in ('start','done'): result=update(path,action,args.task,now,took=args.took)
+    elif action in ('start','done'):
+        if load(path).get('timing_source')=='events' and args.at:
+            raise ValueError('stage timestamps must come from dispatch/completion events, not --at')
+        receipt_path=getattr(args,'receipt',None)
+        receipt=None
+        if receipt_path:
+            receipt=json.loads(Path(receipt_path).read_text())
+            key='dispatched_at' if action=='start' else 'completed_at'
+            if key not in receipt: raise ValueError('receipt has no completion event; run agentpace plan complete-run first')
+            now=receipt[key]
+        result=update(path,action,args.task,now,took=args.took,receipt=receipt)
     elif action=='note': result=note(path,args.task,kind=args.kind,text=args.text,saves_s=args.saves_s,now=now)
     elif action=='scope': result=scope(path,added=json.loads(args.add_json) if args.add_json else None,removed=args.remove,reason=args.reason,now=now,config=config)
     elif action=='deliver': result=deliver(path,now)
     elif action=='sync': result=sync_ledger(path,args.ledger)
     else: result=load(path)
+    if action in ('show','sync'):
+        result=dict(result,timing=timing_totals(load(path)))
     warnings=[]
     if action in ('show','sync'):
         import argparse
@@ -273,6 +302,8 @@ def cmd_plan(args):
             warnings=task_limits.warnings(load(path)['tasks'],config,now)
         if warnings: result=dict(result,warnings=warnings)
     print(json.dumps(result,indent=2) if args.json else f'Plan {path.stem}: {action} recorded. Use agentpace eta {path} --json for the current remainder.')
+    if not args.json and 'timing' in result:
+        print(f"Critical-path time {result['timing']['critical_path_s']:g}s; summed agent time {result['timing']['summed_agent_s']:g}s (completed stages).")
     if not args.json:
         for warning in warnings: print('Warning: '+warning)
     if publish:
@@ -291,6 +322,7 @@ def add_commands(commands):
     sub=root.add_subparsers(dest='plan_action',required=True)
     for action in (
         "init",
+        "complete-run",
         "add",
         "start",
         "done",
@@ -310,6 +342,7 @@ def add_commands(commands):
             parser.add_argument("--workq-session")
         if action=='init': parser.add_argument('--from',dest='source'); parser.add_argument('--cwd',default='.')
         if action in ('add','start','done'): parser.add_argument('task'); parser.add_argument('--took',type=float)
+        if action in ('start','done'): parser.add_argument('--receipt',help='use the matching dispatch/completion receipt event')
         if action=='note': parser.add_argument('task'); parser.add_argument('--kind',choices=NOTE_KINDS,required=True); parser.add_argument('--text',required=True); parser.add_argument('--saves-s',type=float,help='claimed seconds saved on the ETA; eta checks it against the scheduler')
         if action=='add':
             for field in ("desc", "track", "midpoint", "role"):
@@ -318,3 +351,41 @@ def add_commands(commands):
         if action=='scope': parser.add_argument('--add-json'); parser.add_argument('--remove'); parser.add_argument('--reason',required=True)
         if action=='sync': parser.add_argument('--ledger',default=str(paths.vigil_ledger()))
         parser.set_defaults(handler=cmd_plan)
+
+
+def timing_totals(plan):
+    """Longest dependency path and summed agent effort over completed stages."""
+    from agentpace import plan_layout
+    tasks={t['id']:t for t in plan_layout.normalize(copy.deepcopy(plan))['tasks']}
+    totals={}
+    visiting=set()
+    def duration(key):
+        if key in totals: return totals[key]
+        if key in visiting: raise ValueError('cyclic plan dependencies')
+        visiting.add(key)
+        task=tasks[key]
+        prior=max((duration(dep) for dep in task.get('depends_on',[]) if dep in tasks),default=0)
+        actual=float(task.get('actual_s',0)) if task.get('status')=='done' else 0
+        totals[key]=prior+actual
+        visiting.remove(key)
+        return totals[key]
+    return dict(critical_path_s=max((duration(key) for key in tasks),default=0),
+                summed_agent_s=sum(float(t.get('actual_s',0)) for t in tasks.values()
+                                   if t.get('status')=='done' and t.get('type','agent')=='agent'))
+
+
+def validate_event_times(plan):
+    """Every stage clock in a new plan must match its recorded event exactly."""
+    if plan.get('timing_source')!='events': return
+    for task in plan.get('tasks',[]):
+        events=[event for event in plan.get('events',[]) if event.get('task')==task['id']]
+        starts=[e['at'] for e in events if e['action']=='start']
+        starts += [e['started_at'] for e in events if e['action']=='ledger-done']
+        ends=[e['at'] for e in events if e['action'] in ('done','ledger-done')]
+        if 'started_at' in task and task['started_at'] not in starts:
+            raise ValueError('stage start must match its dispatch event')
+        if 'ended_at' in task and task['ended_at'] not in ends:
+            raise ValueError('stage end must match its completion event')
+        if 'actual_s' in task and ('started_at' not in task or 'ended_at' not in task or
+                                  task['actual_s'] != task['ended_at']-task['started_at']):
+            raise ValueError('stage duration must equal its event interval')

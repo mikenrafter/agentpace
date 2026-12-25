@@ -161,7 +161,8 @@ class PanelTracks(unittest.TestCase):
             plan_state.create(path, self.plan(), now=0)
             with self.assertRaises(ValueError):
                 plan_state.update(path, "start", "install", now=10)
-            plan_state.update(path, "done", "compile", now=120, took=120)
+            plan_state.update(path, "start", "compile", now=0)
+            plan_state.update(path, "done", "compile", now=120)
             task = plan_state.update(path, "start", "install", now=120)
             self.assertEqual(task["status"], "running")
 

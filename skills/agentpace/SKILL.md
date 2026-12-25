@@ -184,3 +184,5 @@ from `agentpace runs`, `last`, or a T3 taskId before completion.
 `agentpace label <ref> --include` removes that owner exclusion without clearing
 source censoring. Overrides live in `AGENTPACE_STATE/overrides.json` (the normal
 state directory by default), independently of replayed observation stores.
+
+New plans use event timestamps: `plan start/done --receipt <receipt.json>` takes dispatch/completion events; `plan complete-run <receipt.json>` records completion. Never type stage times. `plan show` and `calibration --plan <plan.json>` separate critical-path time from summed agent time.
