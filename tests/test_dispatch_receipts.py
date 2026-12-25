@@ -43,7 +43,7 @@ class DispatchReceipts(unittest.TestCase):
 
     def test_missing_estimates_and_ceilings_are_counted_apart(self):
         from agentpace import calibration
-        from test_calibration import obs, NOW, DAY
+        from tests.test_calibration import obs, NOW, DAY
         rows=[obs('sol','review',age_days=1,actual=10),
               obs('sol','review',age_days=2,actual=20,ceiling_s=30),
               obs('sol','review',age_days=3,actual=30,p50=20,p80=40)]
