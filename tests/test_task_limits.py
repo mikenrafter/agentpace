@@ -59,7 +59,7 @@ class TaskLimits(unittest.TestCase):
         self.source.write_text(json.dumps({"tasks": [self.task("at-limit", 7200)]}))
         self.assertEqual(self.cli("plan", "init", self.plan, "--from", self.source).returncode, 0)
 
-    def test_add_override_is_persisted_but_measured_actuals_are_not_refused(self):
+    def test_add_override_is_persisted_and_actuals_require_events(self):
         # why: exceptions are explicit and audited; long actuals remain valid observations.
         # catches: treating --allow-long as ephemeral or applying admission limits to done --took.
         self.assertEqual(self.cli("plan", "init", self.plan).returncode, 0)
@@ -97,6 +97,9 @@ class TaskLimits(unittest.TestCase):
         self.assertEqual(
             self.cli("plan", "done", self.plan, "owner-wait", "--took", "11000").returncode, 2
         )
+        plan_state.update(self.plan, "start", "owner-wait", now=0)
+        plan_state.update(self.plan, "done", "owner-wait", now=11000)
+        self.assertEqual(plan_state.load(self.plan)["tasks"][0]["actual_s"], 11000)
 
     def test_custom_limit_and_task_json_cannot_bypass_admission(self):
         # why: all task admission paths obey the configured limit and validate override reasons.
